@@ -1,0 +1,28 @@
+# Lakeflow Job — scan portfolio_drift_status (WealthCopilot_Spec.md §6)
+# Not legacy Airflow. Deploy via: databricks bundle deploy -t dev
+
+resources:
+  jobs:
+    wealth_copilot_portfolio_drift_scan:
+      name: "[${bundle.target}] Wealth Co-Pilot — Portfolio Drift Scan"
+      description: >
+        Scheduled scan of gold.portfolio_drift_status for drift alerts.
+        Feeds downstream agent / notification workflows.
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"
+        timezone_id: "UTC"
+      tags:
+        project: wealth-copilot
+        layer: gold
+      tasks:
+        - task_key: scan_portfolio_drift
+          # Serverless SQL task — omit cluster for serverless jobs compute
+          sql_task:
+            warehouse_id: ${var.sql_warehouse_id}
+            query:
+              query: |
+                -- See pipelines/gold/scan_portfolio_drift.sql for full logic
+                UPDATE ${var.catalog}.${var.schema}.portfolio_drift_status
+                SET is_alert = (drift_pct > drift_threshold_pct),
+                    checked_at = current_timestamp()
+                WHERE checked_at >= current_date()

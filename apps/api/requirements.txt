@@ -1,0 +1,4 @@
+# Databricks Apps installs these in addition to platform-provided FastAPI/uvicorn.
+httpx>=0.27.0
+pydantic-settings>=2.4.0
+databricks-sdk>=0.44.0

@@ -1,0 +1,2 @@
+# Databricks Apps — Streamlit is pre-installed; add only extra packages.
+httpx>=0.27.0
