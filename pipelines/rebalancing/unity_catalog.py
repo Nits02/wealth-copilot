@@ -10,7 +10,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from databricks.sdk import WorkspaceClient
-from databricks.sdk.errors import ResourceAlreadyExists, ResourceConflict
+from databricks.sdk.errors import BadRequest, ResourceAlreadyExists, ResourceConflict
 
 if TYPE_CHECKING:
     from pipelines.rebalancing.config import PipelineConfig
@@ -46,7 +46,7 @@ def ensure_schema(workspace: WorkspaceClient, config: PipelineConfig) -> None:
             ),
         )
         logger.info("Created schema %s", config.qualified_schema)
-    except (ResourceAlreadyExists, ResourceConflict):
+    except (ResourceAlreadyExists, ResourceConflict, BadRequest):
         logger.info("Schema %s already exists", config.qualified_schema)
 
 
