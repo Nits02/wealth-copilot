@@ -12,7 +12,7 @@
 
 # COMMAND ----------
 
-dbutils.widgets.text("catalog", "main")
+dbutils.widgets.text("catalog", "workspace")
 dbutils.widgets.text("schema", "wealth_copilot_poc")
 dbutils.widgets.text("endpoint_name", "wealth-copilot-vs-endpoint")
 dbutils.widgets.text("embedding_model", "databricks-gte-large-en")
@@ -22,7 +22,7 @@ dbutils.widgets.dropdown("sync_mode", "TRIGGERED", ["TRIGGERED", "CONTINUOUS"])
 
 import sys
 
-REPO_ROOT = "/Workspace/Repos/<user>/wealth-copilot"
+REPO_ROOT = "/Workspace/Repos/nitesh.sharma@live.com/wealth-copilot"
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 

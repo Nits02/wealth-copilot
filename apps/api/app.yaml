@@ -15,6 +15,6 @@ env:
   - name: DATABRICKS_WAREHOUSE_ID
     valueFrom: sql-warehouse
   - name: UNITY_CATALOG_NAME
-    value: "main"
+    value: "workspace"
   - name: UNITY_SCHEMA_NAME
     value: "wealth_copilot_poc"

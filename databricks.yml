@@ -8,13 +8,13 @@ bundle:
 variables:
   catalog:
     description: Unity Catalog for all POC assets
-    default: main
+    default: workspace
   schema:
     description: Isolated POC schema (WealthCopilot_Spec.md §2)
     default: wealth_copilot_poc
   sql_warehouse_id:
     description: SQL warehouse for Lakeflow Job SQL tasks
-    default: REPLACE_WITH_WAREHOUSE_ID
+    default: 6bbd40e99a6f394c
 
 sync:
   include:
@@ -27,7 +27,8 @@ targets:
   dev:
     mode: development
     default: true
-    # Uses active Databricks CLI profile workspace host.
+    workspace:
+      profile: nitesh.sharma@live.com
 
 include:
   - resources/jobs/*.yml

@@ -17,7 +17,7 @@ env:
   - name: DATABRICKS_WAREHOUSE_ID
     valueFrom: sql-warehouse
   - name: UNITY_CATALOG_NAME
-    value: "main"
+    value: "workspace"
   # Inject the URL of your deployed API Databricks App, e.g.:
   #   https://wealth-copilot-api-xxx.aws.databricksapps.com
   - name: WEALTH_COPILOT_API_BASE_URL

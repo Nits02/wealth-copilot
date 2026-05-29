@@ -17,7 +17,7 @@
 
 # COMMAND ----------
 
-dbutils.widgets.text("catalog", "main", "Unity Catalog")
+dbutils.widgets.text("catalog", "workspace", "Unity Catalog")
 dbutils.widgets.text("schema", "wealth_copilot_poc", "Schema")
 dbutils.widgets.text("num_clients", "25", "Number of dummy EJ clients")
 dbutils.widgets.text("drift_pp", "5.0", "Simulated equity drift (percentage points)")
@@ -27,7 +27,7 @@ dbutils.widgets.text("drift_pp", "5.0", "Simulated equity drift (percentage poin
 import sys
 
 # Adjust repo mount path for your workspace (Repos / Workspace files).
-REPO_ROOT = "/Workspace/Repos/<user>/wealth-copilot"
+REPO_ROOT = "/Workspace/Users/nitesh.sharma@live.com/wealth-copilot"
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
