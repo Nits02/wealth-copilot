@@ -24,12 +24,17 @@ dbutils.widgets.text("drift_pp", "5.0", "Simulated equity drift (percentage poin
 
 # COMMAND ----------
 
-import sys
+import sys, os
 
 # Adjust repo mount path for your workspace (Repos / Workspace files).
-REPO_ROOT = "/Workspace/Users/nitesh.sharma@live.com/wealth-copilot"
+REPO_ROOT = "/Workspace/Repos/nitesh.sharma@live.com/wealth-copilot"
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
+# Fallback: try CWD-based discovery for serverless environments.
+_NB_DIR = os.path.dirname(os.path.abspath("__file__"))
+_REPO_GUESS = os.path.abspath(os.path.join(_NB_DIR, "..", "..", ".."))
+if _REPO_GUESS not in sys.path:
+    sys.path.insert(0, _REPO_GUESS)
 
 from pipelines.rebalancing.config import PipelineConfig
 from pipelines.rebalancing.medallion_pipeline import PortfolioDriftMedallionPipeline
