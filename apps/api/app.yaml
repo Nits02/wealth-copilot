@@ -1,19 +1,18 @@
 # Databricks Apps runtime configuration for the FastAPI backend.
 # Deploy from repo root:  databricks apps deploy apps/api
 #
-# DATABRICKS_APP_PORT is substituted by the platform at runtime (default 8000).
+# DATABRICKS_APP_PORT is injected by the platform at runtime (default 8000).
 command:
   - uvicorn
   - main:app
   - --host
-  - "0.0.0.0"
+  - 0.0.0.0
   - --port
-  - "${DATABRICKS_APP_PORT}"
+  - $DATABRICKS_APP_PORT
 
 env:
-  # Inject your SQL warehouse ID from the workspace UI (SQL → Warehouses).
   - name: DATABRICKS_WAREHOUSE_ID
-    valueFrom: sql-warehouse
+    value: "6bbd40e99a6f394c"
   - name: UNITY_CATALOG_NAME
     value: "workspace"
   - name: UNITY_SCHEMA_NAME
