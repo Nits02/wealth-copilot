@@ -16,6 +16,7 @@ dbutils.widgets.text("catalog", "workspace")
 dbutils.widgets.text("schema", "wealth_copilot_poc")
 dbutils.widgets.text("endpoint_name", "wealth-copilot-vs-endpoint")
 dbutils.widgets.text("embedding_model", "databricks-gte-large-en")
+dbutils.widgets.text("warehouse_id", "6bbd40e99a6f394c")
 dbutils.widgets.dropdown("sync_mode", "TRIGGERED", ["TRIGGERED", "CONTINUOUS"])
 
 # COMMAND ----------
@@ -33,7 +34,10 @@ from vector_search.prospectus_vector_search import ProspectusVectorSearchProvisi
 
 # COMMAND ----------
 
-warehouse_id = spark.conf.get("spark.databricks.sql.warehouse.id", None)
+try:
+    warehouse_id = spark.conf.get("spark.databricks.sql.warehouse.id")
+except Exception:
+    warehouse_id = dbutils.widgets.get("warehouse_id")
 
 config = VectorSearchConfig(
     catalog=dbutils.widgets.get("catalog"),
