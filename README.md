@@ -1015,13 +1015,16 @@ The Supervisor Agent orchestrates **four tools** via OpenAI function-calling:
 
 ## 📈 Evaluation & Monitoring
 
-### 🧪 Agent Evaluation
+### 🧪 Agent Evaluation (Evaluation-Driven Development)
 
 | Property | Value |
 |----------|-------|
 | **File** | [evaluation/evaluate_supervisor_agent.py](evaluation/evaluate_supervisor_agent.py) |
-| **Framework** | MLflow 3 with built-in LLM judges |
+| **Framework** | MLflow 3 `mlflow.genai` SDK with built-in LLM-as-a-judge scorers |
+| **Dataset Format** | Pandas DataFrame with `question`, `expected_response`, `expected_retrieved_context`, `expected_tools` |
+| **Dataset Size** | 12 synthetic evaluation rows covering all 4 tools |
 | **Experiment** | `/Shared/wealth_copilot_poc/agent_eval` |
+| **Tracing** | `mlflow.tracing.enable()` — logs step-by-step tool calls for debugging |
 
 **Scorers (mandatory per spec):**
 
@@ -1031,9 +1034,23 @@ The Supervisor Agent orchestrates **four tools** via OpenAI function-calling:
 | `RetrievalRelevance()` | Databricks LLM Judge | Retrieved context relevance |
 | `Safety()` | Databricks LLM Judge | Response safety and appropriateness |
 
-**Test cases:**
-1. *"What is the drift status for client-001?"*
-2. *"Summarize prospectus risk for fund XYZ."*
+**Evaluation Dataset Coverage (12 test cases):**
+
+| Category | Tool(s) | Example Query |
+|----------|---------|--------------|
+| Prospectus Search | `search_prospectus` | *"What are the investment objectives of the Edward Jones Core Bond Fund?"* |
+| Prospectus Risk | `search_prospectus` | *"What are the risk factors for the Edward Jones Balanced Growth Fund?"* |
+| Portfolio Drift | `execute_sql` | *"What is the current drift status for client EJ-00001?"* |
+| Client Risk Profile | `execute_sql` | *"Show me the risk profile for client EJ-00002."* |
+| Portfolio Allocation | `execute_sql` | *"What is the current equity allocation for client EJ-00003?"* |
+| Dollar Calculation | `python_exec` | *"How many dollars of equity should be sold to move from 72% to 65%?"* |
+| Share Calculation | `python_exec` | *"Calculate shares to sell if ETF price is $48.75 and we need to reduce by $10,500"* |
+| Rebalancing Trade | `propose_rebalancing_trade` | *"Propose a rebalancing trade for client EJ-00001 to bring them back to 65/35"* |
+| Sell Order | `propose_rebalancing_trade` | *"Generate a sell order for $5,000 of equity for client EJ-00002"* |
+| Full Workflow | `execute_sql` → `python_exec` → `propose_rebalancing_trade` | *"Rebalance Mr. Smith's portfolio (EJ-00001) to its target allocation"* |
+| Cross-Tool | `search_prospectus` → `execute_sql` | *"Look up Core Bond Fund risks, then check EJ-00003's drift status"* |
+
+Each row includes **expected ground-truth responses**, **expected retrieved context**, and **expected tool names** for comprehensive scoring.
 
 ### 📡 Monitoring
 

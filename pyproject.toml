@@ -24,6 +24,7 @@ agent = [
 ]
 eval = [
     "mlflow>=3.1.0",
+    "pandas>=2.0.0",
 ]
 # PySpark runs on Databricks clusters; optional locally for unit tests.
 cluster = [
