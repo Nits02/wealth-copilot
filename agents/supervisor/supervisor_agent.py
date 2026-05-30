@@ -126,7 +126,14 @@ class WealthCopilotSupervisorAgent(ResponsesAgent):
 
     def __init__(self, model_endpoint: str = "databricks-meta-llama-3-3-70b-instruct"):
         self.model_endpoint = model_endpoint
-        self._client = _build_openai_client()
+        self._client_instance = None
+
+    @property
+    def _client(self) -> OpenAI:
+        """Lazy-init OpenAI client so credentials are resolved at call time, not import time."""
+        if self._client_instance is None:
+            self._client_instance = _build_openai_client()
+        return self._client_instance
 
     # -----------------------------------------------------------------
     # ResponsesAgent interface
