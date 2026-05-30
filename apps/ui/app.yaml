@@ -7,17 +7,17 @@ command:
   - run
   - streamlit_app.py
   - --server.port
-  - "${DATABRICKS_APP_PORT}"
+  - $DATABRICKS_APP_PORT
   - --server.address
-  - "0.0.0.0"
+  - 0.0.0.0
 
 env:
   - name: STREAMLIT_GATHER_USAGE_STATS
     value: "false"
   - name: DATABRICKS_WAREHOUSE_ID
-    valueFrom: sql-warehouse
+    value: "6bbd40e99a6f394c"
   - name: UNITY_CATALOG_NAME
     value: "workspace"
-  # Inject the URL of your deployed API Databricks App.
+  # URL of the deployed FastAPI Databricks App.
   - name: WEALTH_COPILOT_API_BASE_URL
     value: "https://wealth-copilot-api-7474648197140597.aws.databricksapps.com"
