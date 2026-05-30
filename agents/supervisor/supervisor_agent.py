@@ -84,16 +84,7 @@ def _build_openai_client() -> OpenAI:
 
             w = WorkspaceClient()
             host = host or w.config.host or ""
-            # Try config.token first; fall back to the SDK's token provider
-            # (required in serverless notebooks where managed credentials are used).
-            if not token:
-                token = w.config.token or ""
-            if not token:
-                try:
-                    header = w.config.authenticate()
-                    token = header.get("Authorization", "").removeprefix("Bearer ").strip()
-                except Exception:
-                    pass
+            token = token or w.config.token or ""
         except Exception:
             logger.warning(
                 "Cannot resolve DATABRICKS_HOST — OpenAI client may not "

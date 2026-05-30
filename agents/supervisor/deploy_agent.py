@@ -50,6 +50,16 @@ os.environ["UNITY_CATALOG_NAME"] = catalog
 os.environ["UNITY_SCHEMA_NAME"] = schema
 os.environ["DATABRICKS_WAREHOUSE_ID"] = warehouse_id
 
+# Set host and token so the agent's OpenAI client can authenticate.
+try:
+    ctx = dbutils.notebook.entry_point.getDbutils().notebook().getContext()
+    os.environ["DATABRICKS_HOST"] = ctx.apiUrl().get()
+    os.environ["DATABRICKS_TOKEN"] = ctx.apiToken().get()
+    print(f"DATABRICKS_HOST set to {os.environ['DATABRICKS_HOST']}")
+    print("DATABRICKS_TOKEN set from notebook context")
+except Exception as e:
+    print(f"Could not extract host/token from notebook context: {e}")
+
 # COMMAND ----------
 
 # MAGIC %md
