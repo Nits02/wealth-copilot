@@ -138,6 +138,17 @@ from mlflow import MlflowClient
 
 client = MlflowClient()
 
+# Ensure the registered model exists in Unity Catalog.
+try:
+    client.get_registered_model(registered_model_name)
+    print(f"Registered model already exists: {registered_model_name}")
+except Exception:
+    client.create_registered_model(
+        name=registered_model_name,
+        description="Wealth CoPilot Supervisor Agent",
+    )
+    print(f"Created registered model: {registered_model_name}")
+
 # Register model version
 mv = client.create_model_version(
     name=registered_model_name,
