@@ -4,7 +4,7 @@
 # DATABRICKS_APP_PORT is substituted by the platform at runtime (default 8000).
 command:
   - uvicorn
-  - apps.api.main:app
+  - main:app
   - --host
   - "0.0.0.0"
   - --port
