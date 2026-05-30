@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import uuid
 from collections.abc import Generator
 from typing import Any
 
@@ -168,6 +169,7 @@ class WealthCopilotSupervisorAgent(ResponsesAgent):
         yield ResponsesAgentStreamEvent(
             type="response.output_item.done",
             item={
+                "id": f"msg_{uuid.uuid4().hex[:12]}",
                 "type": "message",
                 "role": "assistant",
                 "content": [{"type": "output_text", "text": text}],
@@ -284,6 +286,7 @@ class WealthCopilotSupervisorAgent(ResponsesAgent):
                     ResponsesAgentStreamEvent(
                         type="response.output_item.done",
                         item={
+                            "id": f"fc_{uuid.uuid4().hex[:12]}",
                             "type": "function_call_output",
                             "call_id": tool_call.id,
                             "output": result,
