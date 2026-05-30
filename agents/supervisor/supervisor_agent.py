@@ -150,16 +150,9 @@ class WealthCopilotSupervisorAgent(ResponsesAgent):
             if event.type == "response.output_item.done" and event.item is not None:
                 output_items.append(event.item)
 
-        # Include debug info about what was received.
-        debug_info = {
-            "supervisor": "wealth_copilot_poc",
-            "input_type": str(type(request.input).__name__),
-            "input_len": len(request.input) if hasattr(request.input, '__len__') else -1,
-            "input_preview": str(request.input)[:200],
-        }
         return ResponsesAgentResponse(
             output=output_items,
-            custom_outputs=debug_info,
+            custom_outputs={"supervisor": "wealth_copilot_poc"},
         )
 
     def predict_stream(
@@ -224,23 +217,32 @@ class WealthCopilotSupervisorAgent(ResponsesAgent):
             messages.append({"role": "user", "content": raw_input})
         elif isinstance(raw_input, list):
             for item in raw_input:
+                # Handle dict items (raw JSON input).
                 if isinstance(item, dict):
                     role = item.get("role", "user")
                     content = item.get("content", "")
-                    # Handle nested content blocks (Responses API format).
-                    if isinstance(content, list):
-                        text_parts = []
-                        for block in content:
-                            if isinstance(block, dict) and block.get("type") == "input_text":
-                                text_parts.append(block.get("text", ""))
-                            elif isinstance(block, dict) and block.get("type") == "output_text":
-                                text_parts.append(block.get("text", ""))
-                            elif isinstance(block, str):
-                                text_parts.append(block)
-                        content = "\n".join(text_parts)
-                    messages.append({"role": role, "content": str(content)})
+                # Handle MLflow Message objects (ResponsesAgent deserialization).
+                elif hasattr(item, "role") and hasattr(item, "content"):
+                    role = getattr(item, "role", "user")
+                    content = getattr(item, "content", "")
                 elif isinstance(item, str):
                     messages.append({"role": "user", "content": item})
+                    continue
+                else:
+                    continue
+
+                # Handle nested content blocks (Responses API format).
+                if isinstance(content, list):
+                    text_parts = []
+                    for block in content:
+                        if isinstance(block, dict) and block.get("type") in ("input_text", "output_text"):
+                            text_parts.append(block.get("text", ""))
+                        elif isinstance(block, str):
+                            text_parts.append(block)
+                        elif hasattr(block, "text"):
+                            text_parts.append(getattr(block, "text", ""))
+                    content = "\n".join(text_parts)
+                messages.append({"role": role, "content": str(content)})
 
         return messages
 
