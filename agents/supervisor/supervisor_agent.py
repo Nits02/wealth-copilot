@@ -77,14 +77,23 @@ def _build_openai_client() -> OpenAI:
     host = os.getenv("DATABRICKS_HOST", "")
     token = os.getenv("DATABRICKS_TOKEN", "")
 
-    if not host:
-        # Attempt to get host from Databricks SDK config.
+    if not host or not token:
+        # Attempt to get host/token from Databricks SDK config.
         try:
             from databricks.sdk import WorkspaceClient
 
             w = WorkspaceClient()
-            host = w.config.host or ""
-            token = token or w.config.token or ""
+            host = host or w.config.host or ""
+            # Try config.token first; fall back to the SDK's token provider
+            # (required in serverless notebooks where managed credentials are used).
+            if not token:
+                token = w.config.token or ""
+            if not token:
+                try:
+                    header = w.config.authenticate()
+                    token = header.get("Authorization", "").removeprefix("Bearer ").strip()
+                except Exception:
+                    pass
         except Exception:
             logger.warning(
                 "Cannot resolve DATABRICKS_HOST — OpenAI client may not "
