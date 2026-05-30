@@ -10,14 +10,18 @@ Routes under ``/api/*`` are required for OAuth bearer token passthrough.
 
 from __future__ import annotations
 
+import logging
 import os
 from typing import Any
 
+import httpx
 from databricks.sdk.core import Config
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Application factory
@@ -87,30 +91,96 @@ async def healthcheck() -> HealthResponse:
     return HealthResponse(status="ok", workspace_host=cfg.host)
 
 
+AGENT_ENDPOINT = "wealth-copilot-agent"
+
+
 @app.post("/api/v1/copilot/query", response_model=CopilotQueryResponse, tags=["copilot"])
 async def copilot_query(body: CopilotQueryRequest, request: Request) -> CopilotQueryResponse:
     """
-  Placeholder inference route — wire to Unity AI Gateway / Agent endpoint next.
+    Query the Wealth Co-Pilot agent via the Model Serving endpoint.
 
-  Replace the stub below with::
-      - Model serving ``serving_endpoints.query`` via SDK, or
-      - ``mlflow.deployments`` client pointed at your PAYGO endpoint.
-  """
-    _ = _user_access_token(request)  # noqa: F841 — use for OBO calls in production
-    warehouse_id = os.getenv("DATABRICKS_WAREHOUSE_ID", "not-configured")
+    Uses the caller's forwarded token (OBO) when running inside Databricks Apps,
+    or falls back to SDK default credentials for local development.
+    """
+    # Prefer the user's forwarded token for on-behalf-of calls.
+    token = _user_access_token(request)
+    cfg = _databricks_config()
+    if not token:
+        # Local dev fallback — use the SDK token.
+        token = cfg.token
 
-    # Stub keeps local UI functional before models are registered.
-    answer = (
-        f"[POC stub] Received question for client={body.client_id!r}. "
-        f"Wire this route to your Unity AI Gateway endpoint. "
-        f"SQL warehouse id={warehouse_id}."
-    )
-    catalog = os.getenv("UNITY_CATALOG_NAME", "main")
+    host = (cfg.host or "").rstrip("/")
+    if not host or not token:
+        raise HTTPException(status_code=500, detail="Databricks credentials not configured")
+
+    # Build the prompt — include client_id context when provided.
+    prompt = body.question
+    if body.client_id:
+        prompt = f"[Client ID: {body.client_id}] {prompt}"
+
+    # Call the agent serving endpoint using the Responses API format.
+    url = f"{host}/serving-endpoints/{AGENT_ENDPOINT}/invocations"
+    payload = {
+        "input": [{"role": "user", "content": prompt}],
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            resp = await client.post(
+                url,
+                json=payload,
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Content-Type": "application/json",
+                },
+            )
+            resp.raise_for_status()
+            data = resp.json()
+    except httpx.HTTPStatusError as exc:
+        logger.error("Agent endpoint error: %s %s", exc.response.status_code, exc.response.text)
+        raise HTTPException(
+            status_code=502,
+            detail=f"Agent endpoint returned {exc.response.status_code}: {exc.response.text[:500]}",
+        )
+    except httpx.RequestError as exc:
+        logger.error("Agent endpoint unreachable: %s", exc)
+        raise HTTPException(status_code=502, detail=f"Agent endpoint unreachable: {exc}")
+
+    # Extract the assistant's answer from the response.
+    answer = _extract_answer(data)
+    catalog = os.getenv("UNITY_CATALOG_NAME", "workspace")
     schema = os.getenv("UNITY_SCHEMA_NAME", "wealth_copilot_poc")
     return CopilotQueryResponse(
         answer=answer,
-        sources=[f"{catalog}.{schema}"],
+        sources=[f"{catalog}.{schema}", AGENT_ENDPOINT],
     )
+
+
+def _extract_answer(data: dict) -> str:
+    """Pull the final text answer from the agent response payload."""
+    # Responses API format: data.output[] where role == "assistant"
+    for item in reversed(data.get("output", [])):
+        if item.get("role") == "assistant":
+            # Content can be a list of content blocks or a string.
+            content = item.get("content", "")
+            if isinstance(content, list):
+                parts = [c.get("text", "") for c in content if c.get("type") == "output_text"]
+                return "\n".join(parts) if parts else str(content)
+            return str(content)
+
+    # Fallback: some endpoints return {"predictions": ...} or {"choices": ...}
+    if "predictions" in data:
+        preds = data["predictions"]
+        if isinstance(preds, list) and preds:
+            return str(preds[0])
+        return str(preds)
+    if "choices" in data:
+        choices = data["choices"]
+        if isinstance(choices, list) and choices:
+            msg = choices[0].get("message", {})
+            return msg.get("content", str(choices[0]))
+
+    return str(data)
 
 
 @app.get("/api/v1/config", tags=["config"])
