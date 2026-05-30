@@ -16,13 +16,8 @@ resources:
         layer: gold
       tasks:
         - task_key: scan_portfolio_drift
-          # Serverless SQL task — omit cluster for serverless jobs compute
+          # Serverless SQL task
           sql_task:
             warehouse_id: ${var.sql_warehouse_id}
             query:
-              query: |
-                -- See pipelines/gold/scan_portfolio_drift.sql for full logic
-                UPDATE ${var.catalog}.${var.schema}.portfolio_drift_status
-                SET is_alert = (drift_pct > drift_threshold_pct),
-                    checked_at = current_timestamp()
-                WHERE checked_at >= current_date()
+              query_id: ebd4ffc6-1724-419f-bce3-214b86af7af5
