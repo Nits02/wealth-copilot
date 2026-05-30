@@ -127,8 +127,8 @@ def execute_sql(query: str) -> str:
             schema=schema,
         )
 
-        status_state = getattr(response.status, "state", None) or str(response.status)
-        if status_state == "SUCCEEDED" and response.result:
+        status_state = str(getattr(response.status, "state", "") or "")
+        if "SUCCEEDED" in status_state and response.result:
             columns = [
                 col.name for col in (response.manifest.schema.columns or [])
             ] if response.manifest else []
@@ -141,7 +141,7 @@ def execute_sql(query: str) -> str:
             return json.dumps({"status": "success", "columns": columns, "data": results})
         else:
             error_msg = getattr(response.status, "error", None)
-            error_detail = str(error_msg) if error_msg else status_state
+            error_detail = str(error_msg) if error_msg else str(status_state)
             return json.dumps({"status": "error", "detail": error_detail})
 
     except Exception as exc:
