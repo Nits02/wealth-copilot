@@ -16,6 +16,7 @@ from typing import Any
 from databricks.sdk.core import Config
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
 # ---------------------------------------------------------------------------
@@ -71,6 +72,12 @@ class CopilotQueryRequest(BaseModel):
 class CopilotQueryResponse(BaseModel):
     answer: str
     sources: list[str] = Field(default_factory=list)
+
+
+@app.get("/", include_in_schema=False)
+async def root():
+    """Redirect root to interactive API docs."""
+    return RedirectResponse(url="/docs")
 
 
 @app.get("/api/health", response_model=HealthResponse, tags=["health"])

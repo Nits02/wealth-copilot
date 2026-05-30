@@ -26,11 +26,22 @@ st.set_page_config(
 API_BASE = os.getenv("WEALTH_COPILOT_API_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 
 
-@st.cache_data(ttl=60)
+def _auth_headers() -> dict[str, str]:
+    """Build auth headers by forwarding the Databricks Apps user token."""
+    headers: dict[str, str] = {}
+    if hasattr(st, "context") and st.context.headers:
+        token = st.context.headers.get("x-forwarded-access-token")
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+    return headers
+
+
 def fetch_runtime_config() -> dict:
     """Load catalog/schema metadata from the FastAPI ``/api/v1/config`` route."""
     try:
-        response = httpx.get(f"{API_BASE}/api/v1/config", timeout=10.0)
+        response = httpx.get(
+            f"{API_BASE}/api/v1/config", headers=_auth_headers(), timeout=10.0
+        )
         response.raise_for_status()
         return response.json()
     except httpx.HTTPError as exc:
@@ -39,18 +50,11 @@ def fetch_runtime_config() -> dict:
 
 def post_copilot_query(question: str, client_id: str | None) -> dict:
     """Call the governed copilot query endpoint on the FastAPI backend."""
-    headers: dict[str, str] = {}
-    # When running inside Databricks Apps, forward the user token for OBO calls.
-    if hasattr(st, "context") and st.context.headers:
-        token = st.context.headers.get("x-forwarded-access-token")
-        if token:
-            headers["Authorization"] = f"Bearer {token}"
-
     payload = {"question": question, "client_id": client_id or None}
     response = httpx.post(
         f"{API_BASE}/api/v1/copilot/query",
         json=payload,
-        headers=headers,
+        headers=_auth_headers(),
         timeout=60.0,
     )
     response.raise_for_status()
