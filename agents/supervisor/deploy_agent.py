@@ -89,7 +89,7 @@ print(f"Model registry: {registered_model_name}")
 
 # COMMAND ----------
 
-from mlflow.models.resources import DatabricksFunction, DatabricksVectorSearchIndex, DatabricksServingEndpoint
+from mlflow.models.resources import DatabricksVectorSearchIndex, DatabricksServingEndpoint
 
 # Declare resources the agent depends on — required for Model Serving permissions.
 resources = [
@@ -98,9 +98,6 @@ resources = [
     ),
     DatabricksServingEndpoint(
         endpoint_name="databricks-meta-llama-3-3-70b-instruct",
-    ),
-    DatabricksFunction(
-        function_name="system.ai.python_exec",
     ),
 ]
 
