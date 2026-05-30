@@ -206,7 +206,10 @@ except Exception:
     print(f"Creating serving endpoint: {endpoint_name}")
     w.serving_endpoints.create(
         name=endpoint_name,
-        config=EndpointCoreConfigInput(served_entities=served_entities),
+        config=EndpointCoreConfigInput(
+            name=endpoint_name,
+            served_entities=served_entities,
+        ),
     )
 
 print(f"Serving endpoint '{endpoint_name}' deployment initiated.")
