@@ -870,7 +870,7 @@ Complete inventory of all Delta tables in `workspace.wealth_copilot_poc`:
 
 | Job | Schedule | Task Type | Purpose |
 |-----|----------|-----------|---------|
-| `wealth_copilot_portfolio_drift_scan` | Daily @ 06:00 UTC | SQL | Scans `portfolio_drift_status`, flags clients where `drift_pct > drift_threshold_pct` |
+| `wealth_copilot_portfolio_drift_scan` | Hourly (`0 0 * * * ?`) | SQL (2 tasks) | Task 1: Scans `portfolio_drift_status`, flags clients where `drift_pct > drift_threshold_pct`. Task 2: Alerts on breaches exceeding 5% threshold |
 
 **Job definition:** [resources/jobs/portfolio_drift_scan.job.yml](resources/jobs/portfolio_drift_scan.job.yml)
 
@@ -1068,6 +1068,7 @@ Each row includes **expected ground-truth responses**, **expected retrieved cont
 wealth-copilot/
 │
 ├── 📄 README.md                          ← You are here
+├── 📄 DEMO.md                            ← Step-by-step deployment & demo guide
 ├── 📄 WealthCopilot_Spec.md              ← Technical boundaries spec
 ├── 📄 databricks.yml                     ← Asset Bundle configuration
 ├── 📄 pyproject.toml                     ← Python project config (uv)
