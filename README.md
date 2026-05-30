@@ -113,6 +113,7 @@ graph TD
             subgraph TOOLS["Agentic Tools"]
                 direction LR
                 Knowledge[Vector Search<br/>Retriever]
+                SQLTool["SQL Exec<br/>Gold Table Queries"]
                 CodeTool["Python Exec<br/>Fractional Math"]
                 MCP[MCP · OMS<br/>Trade Proposal]
             end
@@ -143,11 +144,13 @@ graph TD
     Gateway <-->|Governed inference| Supervisor
 
     Supervisor <-->|Prospectus RAG| Knowledge
+    Supervisor <-->|Gold table queries| SQLTool
     Supervisor <-->|Fractional share math| CodeTool
     Supervisor <-->|Trade proposal| MCP
 
     Knowledge <-->|Retrieval| VectorSearch
-    CodeTool <-->|SQL execution| Gold
+    SQLTool <-->|SQL execution| Gold
+    CodeTool <-->|Local exec| CodeTool
 
     UC -.->|Data access| Gold
     UC -.->|AI policies & spend| Gateway
@@ -159,7 +162,7 @@ graph TD
     class Market,CRM,Docs,OMS external
     class ADLS,Bronze,Silver,Gold,VectorSearch storage
     class Lakeflow,UC govern
-    class Gateway,Supervisor,Knowledge,CodeTool,MCP agentic
+    class Gateway,Supervisor,Knowledge,SQLTool,CodeTool,MCP agentic
     class MLflow,Apps ops
     class Advisor person
 ```
@@ -206,9 +209,11 @@ sequenceDiagram
         alt Tool: search_prospectus
             Agent->>+VS: similarity_search(query, num_results=5)
             VS-->>-Agent: [{chunk_id, chunk_text, fund_name, score}]
+        else Tool: execute_sql
+            Agent->>+SQL: SQL Statement Execution API<br/>SELECT from Gold tables
+            SQL-->>-Agent: {columns, data: [{...}]}
         else Tool: python_exec
-            Agent->>+SQL: Statement Execution API<br/>execute Python snippet
-            SQL-->>-Agent: {result: "..."}
+            Agent->>Agent: Local sandboxed exec()<br/>with captured stdout
         else Tool: propose_rebalancing_trade
             Agent->>+OMS: propose_trade(client_id, portfolio_id, trades)
             OMS-->>-Agent: {order_id, status, compliance_check, legs}
@@ -219,9 +224,9 @@ sequenceDiagram
 
     Agent-->>-EP: ResponsesAgentResponse<br/>{output: [...messages...]}
     EP-->>-API: JSON response
-    API->>API: _extract_answer()<br/>Parse output_text from response
-    API-->>-UI: {"answer": "...", "sources": [...]}
-    UI->>UI: Display in chat interface
+    API->>API: _extract_answer() + _extract_tools_used()<br/>Parse output_text and tool metadata
+    API-->>-UI: {"answer": "...", "sources": [...], "tools_used": [...]}
+    UI->>UI: Display in chat with tool badges
 ```
 
 ### 🧩 Technology Stack Summary
@@ -236,7 +241,8 @@ sequenceDiagram
 | **LLM** | Meta Llama 3.3 70B Instruct | Via Unity AI Gateway |
 | **Vector Search** | Mosaic AI Vector Search | Semantic prospectus retrieval |
 | **Embeddings** | `databricks-gte-large-en` | Managed embedding model |
-| **Compute** | Serverless SQL Warehouse | Python/SQL execution |
+| **SQL Compute** | Serverless SQL Warehouse | Gold table queries (execute_sql) |
+| **Python Exec** | Local sandboxed exec() | Fractional share math, calculations |
 | **Data** | Delta Lake + Unity Catalog | Governed medallion tables |
 | **Governance** | Unity AI Gateway | Spend controls, payload logging |
 | **CI/CD** | Databricks Asset Bundles | Infrastructure-as-code |
@@ -577,12 +583,14 @@ flowchart TB
     User["💼 Financial Advisor"] -->|Question| Agent["🤖 WealthCopilotSupervisorAgent<br/>(ResponsesAgent)"]
 
     Agent -->|1. Prospectus RAG| T1["🔍 search_prospectus<br/>Vector Search Retriever"]
-    Agent -->|2. Calculations| T2["🐍 python_exec<br/>Fractional Share Math"]
-    Agent -->|3. Trade Order| T3["📋 propose_rebalancing_trade<br/>MCP OMS Mock"]
+    Agent -->|2. Data Queries| T2["📊 execute_sql<br/>Gold Table Analytics"]
+    Agent -->|3. Calculations| T3["🐍 python_exec<br/>Local Sandboxed Exec"]
+    Agent -->|4. Trade Order| T4["📋 propose_rebalancing_trade<br/>MCP OMS Mock"]
 
     T1 -->|Results| Agent
     T2 -->|Results| Agent
     T3 -->|Results| Agent
+    T4 -->|Results| Agent
 
     Agent -->|Response| User
 
@@ -597,8 +605,9 @@ flowchart TB
     style Agent fill:#E8F5E9,stroke:#2e7d32,stroke-width:2px
     style LLM fill:#F3E5F5
     style T1 fill:#E3F2FD
-    style T2 fill:#FFF3E0
-    style T3 fill:#FCE4EC
+    style T2 fill:#E8F5E9
+    style T3 fill:#FFF3E0
+    style T4 fill:#FCE4EC
 ```
 
 ### 📦 Deployment Details
@@ -618,6 +627,19 @@ The agent runs in Databricks serverless notebooks where standard PAT tokens aren
 1. **Notebook context** extracts `DATABRICKS_HOST` and `DATABRICKS_TOKEN` via `dbutils.notebook.entry_point.getDbutils().notebook().getContext()`
 2. These are set as environment variables before agent instantiation
 3. The `_build_openai_client()` function reads env vars and configures the OpenAI SDK for Databricks AI Gateway
+
+### 🔑 Service Principal UC Grants (Required)
+
+Each time the serving endpoint is recreated, a **new System Service Principal** is assigned. The following grants are required for the `execute_sql` tool:
+
+```sql
+-- Find the SP username via python_exec: WorkspaceClient().current_user.me().user_name
+GRANT USE CATALOG ON CATALOG workspace TO `<service-principal-uuid>`;
+GRANT USE SCHEMA ON SCHEMA workspace.wealth_copilot_poc TO `<service-principal-uuid>`;
+GRANT SELECT ON SCHEMA workspace.wealth_copilot_poc TO `<service-principal-uuid>`;
+```
+
+> **Note:** The SP UUID changes with each endpoint recreation. Use the `python_exec` tool to discover it dynamically.
 
 ### 🛠️ Agent System Prompt
 
@@ -857,7 +879,7 @@ Complete inventory of all Delta tables in `workspace.wealth_copilot_poc`:
 
 ## 🛠️ Agent Tools
 
-The Supervisor Agent orchestrates three tools via OpenAI function-calling:
+The Supervisor Agent orchestrates **four tools** via OpenAI function-calling:
 
 ### 1. 🔍 `search_prospectus` — Vector Search Retriever
 
@@ -872,19 +894,38 @@ The Supervisor Agent orchestrates three tools via OpenAI function-calling:
 - `query` (string) — Natural language search query
 - `num_results` (int, default 5) — Number of results to return
 
-### 2. 🐍 `python_exec` — Code Execution
+### 2. 📊 `execute_sql` — Gold Table SQL Query
+
+| Property | Value |
+|----------|-------|
+| **File** | [tools/python_exec_tool.py](tools/python_exec_tool.py) |
+| **Function** | `execute_sql(query)` |
+| **Backend** | Databricks SQL Statement Execution API (Serverless Warehouse) |
+| **Returns** | JSON with columns and data rows |
+
+**Input parameters:**
+- `query` (string) — SQL SELECT statement with fully qualified table names
+
+**Available Gold tables:**
+- `workspace.wealth_copilot_poc.gold_ej_portfolio_summary` — Portfolio allocations & drift
+- `workspace.wealth_copilot_poc.client_risk_profiles` — Risk tolerance & limits
+- `workspace.wealth_copilot_poc.portfolio_drift_status` — Drift alerts
+
+### 3. 🐍 `python_exec` — Local Code Execution
 
 | Property | Value |
 |----------|-------|
 | **File** | [tools/python_exec_tool.py](tools/python_exec_tool.py) |
 | **Function** | `python_exec(code)` |
-| **Backend** | Databricks SQL Statement Execution API |
-| **Returns** | JSON with execution result (stdout/error) |
+| **Backend** | Local sandboxed `exec()` with captured stdout |
+| **Returns** | JSON with execution output or error |
 
 **Input parameters:**
-- `code` (string) — Python code snippet for fractional share calculations
+- `code` (string) — Python code for fractional share math, calculations
 
-### 3. 📋 `propose_rebalancing_trade` — MCP OMS Mock
+> **Note:** Runs locally in the Model Serving container with `math` module and standard library. `system.ai.python_exec` is not available in this workspace.
+
+### 4. 📋 `propose_rebalancing_trade` — MCP OMS Mock
 
 | Property | Value |
 |----------|-------|
@@ -932,8 +973,17 @@ The Supervisor Agent orchestrates three tools via OpenAI function-calling:
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/api/health` | Liveness probe |
-| `POST` | `/api/v1/copilot/query` | Agent inference (question → answer) |
+| `POST` | `/api/v1/copilot/query` | Agent inference (question → answer + tools_used) |
 | `GET` | `/api/v1/config` | Runtime configuration |
+
+**Response schema (`/api/v1/copilot/query`):**
+```json
+{
+  "answer": "string",
+  "sources": ["workspace.wealth_copilot_poc", "wealth-copilot-agent"],
+  "tools_used": [{"icon": "📊", "label": "SQL Query (Gold Tables)", "tool": "execute_sql"}]
+}
+```
 
 ### 📊 Streamlit UI
 
@@ -944,9 +994,13 @@ The Supervisor Agent orchestrates three tools via OpenAI function-calling:
 | **Framework** | Streamlit |
 
 **Features:**
-- 💬 Natural language query interface
-- 👤 Client ID selector
-- 📊 Response display with source citations
+- 🎨 Custom CSS with gradient header and card-based layout
+- 💬 Chat history with conversational interface (`st.chat_message`)
+- 💡 **6 suggested quick queries** with pre-filled client IDs and tool coverage
+- 👤 **Client selector dropdown** with risk profile info (Moderate/Aggressive/Conservative)
+- 🛠️ **Tool call badges** — color-coded indicators showing which tools were invoked
+- ⏳ **Processing status** — real-time `st.status` widget showing agent activity
+- 🗑️ Clear chat history button
 - 🔐 OAuth integration for Databricks Apps
 
 ### 🌐 React Web (Future)
