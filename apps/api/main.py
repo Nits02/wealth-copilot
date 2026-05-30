@@ -102,12 +102,18 @@ async def copilot_query(body: CopilotQueryRequest, request: Request) -> CopilotQ
     Uses the caller's forwarded token (OBO) when running inside Databricks Apps,
     or falls back to SDK default credentials for local development.
     """
-    # Use the app's service principal token for calling the serving endpoint.
+    # Use the app's service principal credentials for calling the serving endpoint.
     # The forwarded user token (OBO) has limited scopes and cannot call model-serving.
     cfg = _databricks_config()
-    token = cfg.token
-
     host = (cfg.host or "").rstrip("/")
+
+    # Resolve token dynamically — supports OAuth / service principal flows.
+    try:
+        headers = cfg.authenticate()
+        token = headers.get("Authorization", "").replace("Bearer ", "")
+    except Exception:
+        token = cfg.token or ""
+
     if not host or not token:
         raise HTTPException(status_code=500, detail="Databricks credentials not configured")
 
