@@ -248,7 +248,7 @@ def main() -> None:
 
     # Sidebar
     with st.sidebar:
-        st.image("https://img.shields.io/badge/Databricks-Serverless-FF3621?logo=databricks&logoColor=white&style=for-the-badge", use_container_width=True)
+        st.markdown("[![Databricks](https://img.shields.io/badge/Databricks-Serverless-FF3621?logo=databricks&logoColor=white&style=for-the-badge)](https://databricks.com)")
         st.markdown("---")
 
         # Connection status
