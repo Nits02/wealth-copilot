@@ -27,6 +27,9 @@
 
 - [Overview](#-overview)
 - [Architecture](#-architecture)
+- [Request/Response Flow — Technical Architecture](#-requestresponse-flow--technical-architecture)
+- [Live Deployment](#-live-deployment)
+- [Sample Questions & Expected Responses](#-sample-questions--expected-responses)
 - [Deployment Steps Executed](#-deployment-steps-executed)
 - [Step 0 — Unity Catalog Provisioning](#-step-0--unity-catalog-provisioning)
 - [Step 1 — Medallion Pipeline](#-step-1--medallion-pipeline-portfolio-rebalancing)
@@ -168,6 +171,189 @@ graph TD
 
 ---
 
+## 🔀 Request/Response Flow — Technical Architecture
+
+The following diagram shows the **complete request lifecycle** from the Streamlit UI through to tool execution and back, with all technology components and their interactions:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as 🖥️ Streamlit UI<br/>(Databricks App)
+    participant API as ⚡ FastAPI Backend<br/>(Databricks App)
+    participant EP as 🌐 Model Serving<br/>Endpoint
+    participant Agent as 🤖 Supervisor Agent<br/>(MLflow ResponsesAgent)
+    participant LLM as 🧠 Llama 3.3 70B<br/>(AI Gateway)
+    participant VS as 🔍 Vector Search<br/>(Mosaic AI)
+    participant SQL as 📊 SQL Warehouse<br/>(Serverless)
+    participant OMS as 📋 OMS Mock<br/>(MCP Tool)
+
+    Note over UI,OMS: 🔐 All traffic authenticated via OAuth / Service Principal
+
+    UI->>+API: POST /api/v1/copilot/query<br/>{"question": "...", "client_id": "EJ-00001"}
+    Note right of UI: Bearer token via<br/>x-forwarded-access-token
+
+    API->>API: Resolve service principal token<br/>Config().authenticate()
+    API->>+EP: POST /serving-endpoints/wealth-copilot-agent/invocations<br/>{"input": [{"role":"user","content":"..."}]}
+    Note right of API: Bearer SP token
+
+    EP->>+Agent: ResponsesAgentRequest<br/>(MLflow Message objects)
+    Agent->>Agent: _build_chat_messages()<br/>Convert Messages → OpenAI format
+
+    loop Tool-Calling Loop (max 10 iterations)
+        Agent->>+LLM: chat.completions.create()<br/>system + user messages + tool schemas
+        LLM-->>-Agent: function_call or text response
+
+        alt Tool: search_prospectus
+            Agent->>+VS: similarity_search(query, num_results=5)
+            VS-->>-Agent: [{chunk_id, chunk_text, fund_name, score}]
+        else Tool: python_exec
+            Agent->>+SQL: Statement Execution API<br/>execute Python snippet
+            SQL-->>-Agent: {result: "..."}
+        else Tool: propose_rebalancing_trade
+            Agent->>+OMS: propose_trade(client_id, portfolio_id, trades)
+            OMS-->>-Agent: {order_id, status, compliance_check, legs}
+        end
+
+        Agent->>Agent: Append tool result to messages
+    end
+
+    Agent-->>-EP: ResponsesAgentResponse<br/>{output: [...messages...]}
+    EP-->>-API: JSON response
+    API->>API: _extract_answer()<br/>Parse output_text from response
+    API-->>-UI: {"answer": "...", "sources": [...]}
+    UI->>UI: Display in chat interface
+```
+
+### 🧩 Technology Stack Summary
+
+| Layer | Technology | Purpose |
+|:-----:|-----------|---------|
+| **Frontend** | Streamlit 1.38+ | Chat-style advisor interface |
+| **Backend API** | FastAPI + Uvicorn | REST proxy with auth handling |
+| **Hosting** | Databricks Apps | Managed containers with OAuth |
+| **Serving** | Databricks Model Serving | Scalable endpoint (serverless) |
+| **Agent Framework** | MLflow 3 ResponsesAgent | Tool-calling orchestration |
+| **LLM** | Meta Llama 3.3 70B Instruct | Via Unity AI Gateway |
+| **Vector Search** | Mosaic AI Vector Search | Semantic prospectus retrieval |
+| **Embeddings** | `databricks-gte-large-en` | Managed embedding model |
+| **Compute** | Serverless SQL Warehouse | Python/SQL execution |
+| **Data** | Delta Lake + Unity Catalog | Governed medallion tables |
+| **Governance** | Unity AI Gateway | Spend controls, payload logging |
+| **CI/CD** | Databricks Asset Bundles | Infrastructure-as-code |
+| **Evaluation** | MLflow 3 LLM Judges | Quality & safety scoring |
+
+---
+
+## 🌐 Live Deployment
+
+### 📍 Application URLs
+
+| Application | URL | Status |
+|-------------|-----|:------:|
+| **Streamlit UI** | [`https://wealth-copilot-ui-7474648197140597.aws.databricksapps.com`](https://wealth-copilot-ui-7474648197140597.aws.databricksapps.com) | ✅ Running |
+| **FastAPI Backend** | [`https://wealth-copilot-api-7474648197140597.aws.databricksapps.com`](https://wealth-copilot-api-7474648197140597.aws.databricksapps.com) | ✅ Running |
+| **API Docs (Swagger)** | [`https://wealth-copilot-api-7474648197140597.aws.databricksapps.com/docs`](https://wealth-copilot-api-7474648197140597.aws.databricksapps.com/docs) | ✅ Running |
+| **Agent Endpoint** | `wealth-copilot-agent` (Model Serving) | ✅ READY |
+
+### 🔑 Databricks Workspace
+
+| Property | Value |
+|----------|-------|
+| **Workspace URL** | `https://dbc-e2a69527-11c2.cloud.databricks.com` |
+| **Cloud** | AWS (Serverless-only) |
+| **Catalog** | `workspace` |
+| **Schema** | `wealth_copilot_poc` |
+| **SQL Warehouse** | `6bbd40e99a6f394c` (Serverless Starter Warehouse) |
+| **Repos Path** | `/Repos/nitesh.sharma@live.com/wealth-copilot` |
+| **GitHub** | [`github.com/Nits02/wealth-copilot`](https://github.com/Nits02/wealth-copilot) |
+
+### 📊 Databricks App Details
+
+| App | App ID | Service Principal | Auth |
+|-----|--------|-------------------|------|
+| `wealth-copilot-api` | `a036e75d` | System-managed | SP token for endpoint calls |
+| `wealth-copilot-ui` | `9c7da193` | System-managed | OBO token forwarded to API |
+
+---
+
+## 💬 Sample Questions & Expected Responses
+
+Use these questions in the Streamlit UI or via the API to verify the system is working end-to-end.
+
+### 🔍 Prospectus Search (Vector Search Tool)
+
+| # | Question | Expected Behavior |
+|:-:|----------|-------------------|
+| 1 | *"What are the risk factors for the Edward Jones Large Cap Index Fund?"* | Agent calls `search_prospectus` → retrieves prospectus chunks for EJ-LCAP → synthesizes answer from retrieved text |
+| 2 | *"Tell me about the Edward Jones Core Bond Fund investment objectives"* | Agent searches for bond fund prospectus → returns relevant chunks about EJ-IBOND |
+| 3 | *"Compare the Edward Jones Large Cap Index Fund with the Balanced 65/35 Portfolio Fund"* | Agent makes multiple `search_prospectus` calls → retrieves info on both funds → provides comparison |
+
+**Example API Request:**
+```bash
+curl -X POST "https://wealth-copilot-api-7474648197140597.aws.databricksapps.com/api/v1/copilot/query" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"question": "What are the risk factors for the Edward Jones Large Cap Index Fund?", "client_id": "EJ-00001"}'
+```
+
+**Example Response:**
+```json
+{
+  "answer": "The search results from the Edward Jones Large Cap Index Fund prospectus indicate that the fund covers investment objectives, risks, fees, and performance history. To understand the specific risk factors, I recommend reviewing the full prospectus document or consulting with a financial advisor.",
+  "sources": ["workspace.wealth_copilot_poc", "wealth-copilot-agent"]
+}
+```
+
+### 📊 Portfolio Drift Analysis (Python Exec Tool)
+
+| # | Question | Expected Behavior |
+|:-:|----------|-------------------|
+| 4 | *"Show me the portfolio drift for client EJ-00001"* | Agent calls `python_exec` to query `gold_ej_portfolio_summary` → calculates drift vs 65/35 target |
+| 5 | *"Which clients have portfolio drift exceeding the 5% threshold?"* | Agent executes SQL against `portfolio_drift_status` → lists flagged clients |
+| 6 | *"What is the current equity allocation for client EJ-00002?"* | Agent queries holdings data → returns actual vs target allocation |
+
+**Example Response:**
+```json
+{
+  "answer": "Client EJ-00001 currently has an equity allocation of 66.67% against the 65% target, resulting in a drift of approximately 1.67 percentage points. This is within the 5pp alert threshold, so no rebalancing action is required at this time.",
+  "sources": ["workspace.wealth_copilot_poc", "wealth-copilot-agent"]
+}
+```
+
+### 📋 Trade Proposals (MCP OMS Tool)
+
+| # | Question | Expected Behavior |
+|:-:|----------|-------------------|
+| 7 | *"Propose a rebalancing trade for client EJ-00001 to bring them back to 65/35 target"* | Agent calculates required trades → calls `propose_rebalancing_trade` → returns order with compliance check |
+| 8 | *"Generate a sell order for $5000 of equity for client EJ-00002"* | Agent builds trade leg → submits via OMS → returns PROPOSED order |
+
+**Example Response:**
+```json
+{
+  "answer": "I've proposed a rebalancing trade for client EJ-00001:\n\n- Order ID: ORD-a1b2c3d4e5f6\n- Status: PROPOSED\n- Compliance Check: PASSED\n- Action: SELL $8,335 equity to restore 65/35 balance\n\nThe trade requires advisor approval before execution.",
+  "sources": ["workspace.wealth_copilot_poc", "wealth-copilot-agent"]
+}
+```
+
+### 🔄 Multi-Tool Orchestration
+
+| # | Question | Expected Behavior |
+|:-:|----------|-------------------|
+| 9 | *"Review client EJ-00001's portfolio and suggest if rebalancing is needed based on the prospectus guidelines"* | Agent chains: `python_exec` (get drift) → `search_prospectus` (get fund guidelines) → synthesizes recommendation |
+| 10 | *"What is the risk tolerance for client EJ-00003 and does their current allocation match?"* | Agent queries `client_risk_profiles` → checks actual allocation → provides analysis |
+
+### 👤 Available Test Clients
+
+| Client ID | Risk Tolerance | Max Equity | Model Portfolio |
+|-----------|---------------|:----------:|-----------------|
+| `EJ-00001` | Moderate | 65% | EJ-MODEL-6535 |
+| `EJ-00002` | Aggressive | 80% | EJ-MODEL-6535 |
+| `EJ-00003` | Conservative | 50% | EJ-MODEL-6535 |
+
+> **Note:** All 25 synthetic clients follow the Edward Jones 65/35 model portfolio with a simulated +5pp equity market drift.
+
+---
+
 ## ✅ Deployment Steps Executed
 
 All steps have been successfully deployed to Databricks (serverless-only workspace):
@@ -178,7 +364,9 @@ All steps have been successfully deployed to Databricks (serverless-only workspa
 | **1** | Medallion pipeline (portfolio rebalancing) | ✅ Done | 8 Delta tables (Bronze/Silver/Gold) |
 | **2a** | Bronze prospectus ingestion + Silver chunking | ✅ Done | 3 docs ingested, 3 chunks with CDF |
 | **2b** | Vector Search endpoint + Delta Sync index | ✅ Done | Endpoint ONLINE, index ONLINE (3 rows) |
-| **3** | Agent deployment (MLflow + Model Serving) | ✅ Done | Model registered, endpoint deployed |
+| **3** | Agent deployment (MLflow + Model Serving) | ✅ Done | Model registered (v9), endpoint READY |
+| **4** | Databricks Apps (API + UI) | ✅ Done | FastAPI + Streamlit live on `*.databricksapps.com` |
+| **5** | End-to-end wiring & testing | ✅ Done | Agent responds to questions via UI |
 
 > **Workspace:** `https://dbc-e2a69527-11c2.cloud.databricks.com`
 > **Catalog:** `workspace` &nbsp;|&nbsp; **Schema:** `wealth_copilot_poc`
@@ -652,7 +840,8 @@ Complete inventory of all Delta tables in `workspace.wealth_copilot_poc`:
 | 2 | step2a-bronze-prospectus-ingest | `795150821182072` | Notebook | Bronze prospectus ingestion | ✅ Succeeded |
 | 3 | step2a-silver-prospectus-chunking | `187540391037234` | Notebook | Silver prospectus chunking | ✅ Succeeded |
 | 4 | step2b-vector-search-provision | `156980543159490` | Notebook | Vector Search provisioning | ✅ Succeeded |
-| 5 | step3-deploy-supervisor-agent | `23252064858783` | Notebook | Agent deployment | ✅ Succeeded |
+| 5 | step3-deploy-supervisor-agent | `23252064858783` | Notebook | Agent deployment (initial) | ✅ Succeeded |
+| 6 | step3-redeploy-agent-with-tools | `848851391558055` | Notebook | Agent redeployment with code_paths fix | ✅ Succeeded |
 
 ### 📅 Scheduled Jobs (Lakeflow)
 
