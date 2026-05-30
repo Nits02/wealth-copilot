@@ -122,7 +122,7 @@ def execute_sql(query: str) -> str:
         response = w.statement_execution.execute_statement(
             warehouse_id=warehouse_id,
             statement=query,
-            wait_timeout="120s",
+            wait_timeout="50s",
             catalog=catalog,
             schema=schema,
         )
