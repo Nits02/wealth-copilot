@@ -1,16 +1,72 @@
-# Intelligent Wealth Co-Pilot
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- README.md — Intelligent Wealth Co-Pilot                            -->
+<!-- Last updated: 30 May 2026                                          -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
 
-Databricks POC for governed wealth insights: medallion pipelines, Mosaic AI Vector Search, **MLflow 3 ResponsesAgent** supervisor, Unity AI Gateway spend controls, and Databricks Apps (FastAPI + Streamlit).
+<div align="center">
 
-**Authoritative spec:** [WealthCopilot_Spec.md](WealthCopilot_Spec.md)
+# 💼 Intelligent Wealth Co-Pilot
 
-## Architecture
+**A Governed AI Agent for Financial Advisors on the Databricks Data Intelligence Platform**
 
-End-to-end view of the Intelligent Wealth Co-Pilot POC on the Azure Databricks Data Intelligence Platform: medallion data foundation, Unity Catalog governance, agentic layer (Supervisor + tools), and deployment/evaluation surfaces.
+[![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Databricks](https://img.shields.io/badge/Databricks-Serverless-FF3621?logo=databricks&logoColor=white)](https://databricks.com/)
+[![MLflow 3](https://img.shields.io/badge/MLflow-3.x-0194E2?logo=mlflow&logoColor=white)](https://mlflow.org/)
+[![Unity Catalog](https://img.shields.io/badge/Unity_Catalog-Governed-7B1FA2)](https://docs.databricks.com/en/data-governance/unity-catalog/index.html)
+[![License](https://img.shields.io/badge/License-Internal-gray)]()
+
+---
+
+*Medallion Pipelines · Mosaic AI Vector Search · MLflow 3 ResponsesAgent · Unity AI Gateway · Databricks Apps*
+
+</div>
+
+---
+
+## 📑 Table of Contents
+
+- [Overview](#-overview)
+- [Architecture](#-architecture)
+- [Deployment Steps Executed](#-deployment-steps-executed)
+- [Step 0 — Unity Catalog Provisioning](#-step-0--unity-catalog-provisioning)
+- [Step 1 — Medallion Pipeline](#-step-1--medallion-pipeline-portfolio-rebalancing)
+- [Step 2a — Prospectus Ingestion](#-step-2a--prospectus-ingestion-bronze--silver)
+- [Step 2b — Vector Search Provisioning](#-step-2b--vector-search-provisioning)
+- [Step 3 — Agent Deployment](#-step-3--agent-deployment)
+- [All Tables Created](#-all-tables-created)
+- [Vector Search Index](#-vector-search-index)
+- [Databricks Jobs](#-databricks-jobs)
+- [Agent Tools](#-agent-tools)
+- [Applications](#-applications)
+- [Evaluation & Monitoring](#-evaluation--monitoring)
+- [Repository Structure](#-repository-structure)
+- [File Reference](#-file-reference)
+- [Configuration Reference](#-configuration-reference)
+- [Quick Start](#-quick-start)
+- [Authentication](#-authentication)
+
+---
+
+## 🌟 Overview
+
+The **Intelligent Wealth Co-Pilot** is a production-grade Databricks POC that empowers financial advisors with governed AI-driven wealth insights. Built on the Edward Jones **65/35 equity/fixed-income** model portfolio framework, it:
+
+- 🏗️ **Ingests & transforms** market data and prospectus documents through a medallion (Bronze → Silver → Gold) architecture
+- 🔍 **Indexes** mutual fund prospectuses into Mosaic AI Vector Search for semantic retrieval
+- 🤖 **Deploys** a Supervisor Agent (MLflow 3 `ResponsesAgent`) that orchestrates tool calls — vector search, code execution, and OMS trade proposals
+- 🛡️ **Governs** everything through Unity Catalog (data, models, functions) and Unity AI Gateway (spend controls, payload logging)
+- 📊 **Evaluates** agent quality with MLflow 3 LLM judges (Relevance, Retrieval, Safety)
+
+> **📄 Authoritative Spec:** [WealthCopilot_Spec.md](WealthCopilot_Spec.md)
+
+---
+
+## 🏛️ Architecture
+
+End-to-end view of the Intelligent Wealth Co-Pilot on the Databricks Data Intelligence Platform:
 
 ```mermaid
 graph TD
-    %% ── Styling ──────────────────────────────────────────────────────────
     classDef external fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#0d47a1
     classDef storage fill:#fff3e0,stroke:#ef6c00,stroke-width:1px,color:#e65100
     classDef govern fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px,color:#4a148c
@@ -18,7 +74,6 @@ graph TD
     classDef ops fill:#fce4ec,stroke:#c2185b,stroke-width:1px,color:#880e4f
     classDef person fill:#fffde7,stroke:#f9a825,stroke-width:2px,color:#f57f17
 
-    %% ── External inputs ────────────────────────────────────────────────────
     subgraph EXT["External Data Sources"]
         direction LR
         Market[Market Data]
@@ -30,7 +85,6 @@ graph TD
         OMS[Order Management System]
     end
 
-    %% ── Databricks platform ────────────────────────────────────────────────
     subgraph ADB["Azure Databricks Data Intelligence Platform"]
 
         subgraph DATA["Data & Storage Foundation"]
@@ -53,12 +107,11 @@ graph TD
             Gateway["Unity AI Gateway<br/>Guardrails · Payload Logging · $50/user budget"]
             Supervisor[Supervisor Agent<br/>mlflow ResponsesAgent]
 
-            subgraph TOOLS["Agentic Tools & Sub-Agents"]
+            subgraph TOOLS["Agentic Tools"]
                 direction LR
-                Knowledge[Knowledge Agent]
-                Genie[Genie Agent]
-                CodeTool["UC Function<br/>system.ai.python_exec"]
-                MCP[MCP · OMS Bridge]
+                Knowledge[Vector Search<br/>Retriever]
+                CodeTool["Python Exec<br/>Fractional Math"]
+                MCP[MCP · OMS<br/>Trade Proposal]
             end
         end
 
@@ -69,9 +122,8 @@ graph TD
         end
     end
 
-    Advisor([Financial Advisor])
+    Advisor([💼 Financial Advisor])
 
-    %% ── Ingest & medallion ─────────────────────────────────────────────────
     Market --> Bronze
     CRM --> Bronze
     Docs --> Bronze
@@ -80,132 +132,928 @@ graph TD
     Silver -->|Embeddings sync| VectorSearch
     ADLS -.->|Delta storage| Gold
 
-    %% ── Orchestration ──────────────────────────────────────────────────────
     Lakeflow -->|Monitors drift · schedules| Gold
     Lakeflow -->|Triggers workflows| Apps
 
-    %% ── User & app path ────────────────────────────────────────────────────
     Advisor <-->|Natural language| Apps
     Apps <-->|API traffic| Gateway
     Gateway <-->|Governed inference| Supervisor
 
-    %% ── Supervisor routing ─────────────────────────────────────────────────
-    Supervisor <-->|Unstructured RAG| Knowledge
-    Supervisor <-->|Structured SQL / BI| Genie
+    Supervisor <-->|Prospectus RAG| Knowledge
     Supervisor <-->|Fractional share math| CodeTool
-    Supervisor <-->|Trade discovery & format| MCP
+    Supervisor <-->|Trade proposal| MCP
 
-    %% ── Agent data access ───────────────────────────────────────────────────
     Knowledge <-->|Retrieval| VectorSearch
-    Genie <-->|SQL over Delta| Gold
+    CodeTool <-->|SQL execution| Gold
 
-    %% ── Governance (dotted) ────────────────────────────────────────────────
     UC -.->|Data access| Gold
     UC -.->|AI policies & spend| Gateway
     UC -.->|Tool & MCP grants| MCP
 
-    %% ── External action ────────────────────────────────────────────────────
     MCP <-->|Proposed rebalancing trade| OMS
-
-    %% ── Evaluation (dotted) ────────────────────────────────────────────────
     MLflow -.->|RelevanceToQuery · RetrievalRelevance · Safety| Supervisor
 
-    %% ── Apply styles ───────────────────────────────────────────────────────
     class Market,CRM,Docs,OMS external
     class ADLS,Bronze,Silver,Gold,VectorSearch storage
     class Lakeflow,UC govern
-    class Gateway,Supervisor,Knowledge,Genie,CodeTool,MCP agentic
+    class Gateway,Supervisor,Knowledge,CodeTool,MCP agentic
     class MLflow,Apps ops
     class Advisor person
 ```
 
-| Flow | Meaning |
+| Arrow Style | Meaning |
+|:---:|---|
+| **Solid →** | Data, queries, and runtime traffic |
+| **Dotted ⇢** | Governance, storage backing, and offline evaluation |
+
+---
+
+## ✅ Deployment Steps Executed
+
+All steps have been successfully deployed to Databricks (serverless-only workspace):
+
+| Step | Description | Status | Key Output |
+|:----:|-------------|:------:|------------|
+| **0** | Unity Catalog schema provisioning | ✅ Done | `workspace.wealth_copilot_poc` schema |
+| **1** | Medallion pipeline (portfolio rebalancing) | ✅ Done | 8 Delta tables (Bronze/Silver/Gold) |
+| **2a** | Bronze prospectus ingestion + Silver chunking | ✅ Done | 3 docs ingested, 3 chunks with CDF |
+| **2b** | Vector Search endpoint + Delta Sync index | ✅ Done | Endpoint ONLINE, index ONLINE (3 rows) |
+| **3** | Agent deployment (MLflow + Model Serving) | ✅ Done | Model registered, endpoint deployed |
+
+> **Workspace:** `https://dbc-e2a69527-11c2.cloud.databricks.com`
+> **Catalog:** `workspace` &nbsp;|&nbsp; **Schema:** `wealth_copilot_poc`
+> **SQL Warehouse:** `6bbd40e99a6f394c` (Serverless Starter Warehouse)
+
+---
+
+## 🏗️ Step 0 — Unity Catalog Provisioning
+
+**What it does:** Creates the Unity Catalog schema and configures AI Gateway spend budgets.
+
+```
+📂 workspace (catalog — MANAGED_CATALOG)
+└── 📁 wealth_copilot_poc (schema)
+    ├── 📊 All Delta tables (Steps 1, 2a)
+    ├── 🔍 Vector Search index (Step 2b)
+    └── 🤖 Registered ML model (Step 3)
+```
+
+**Code files involved:**
+
+| File | Purpose |
 |------|---------|
-| Solid arrows | Data, queries, and runtime traffic |
-| Dotted arrows | Governance, storage backing, and offline evaluation |
-| **Lakeflow → Gold** | Scheduled scan of `portfolio_drift_status` (see `resources/jobs/`) |
-| **MLflow ⇢ Supervisor** | MLflow 3 tracing and LLM judges per [WealthCopilot_Spec.md](WealthCopilot_Spec.md) §6 |
+| [infrastructure/provision_unity_catalog_and_ai_governance.py](infrastructure/provision_unity_catalog_and_ai_governance.py) | Creates UC schema, configures AI Gateway budget ($50/user), sets up inference logging |
 
-## Vector Search — mutual fund prospectuses (Step 2)
+**Key functions:**
+- `ensure_schema()` — Creates `wealth_copilot_poc` schema if it doesn't exist
+- `create_unity_ai_gateway_spend_service_policy()` — Per-user $50/month spend budget
+- `configure_baseline_ai_gateway_endpoint()` — Inference table logging with project tags
 
-After Silver chunking, provision the Mosaic AI Vector Search endpoint and `prospectus_vector_index`:
+---
+
+## 🔄 Step 1 — Medallion Pipeline (Portfolio Rebalancing)
+
+**What it does:** Generates synthetic Edward Jones portfolio data, simulates a 5pp equity market drift, and writes governed Delta tables across the Bronze → Silver → Gold medallion architecture.
+
+### 📐 Model Portfolio Parameters
+
+| Parameter | Value |
+|-----------|-------|
+| 🏦 Firm | Edward Jones |
+| 📊 Model Portfolio ID | `EJ-MODEL-6535` |
+| 📈 Target Equity | **65%** |
+| 📉 Target Fixed Income | **35%** |
+| 💥 Simulated Drift | **+5 pp** equity appreciation |
+| ⚠️ Alert Threshold | **5 pp** |
+| 👤 Dummy Clients | 25 |
+| 💰 Base AUM per Client | $500,000 |
+
+### 🥉 Bronze Layer — Raw Ingestion
+
+| Table | Description | Key Columns |
+|-------|-------------|-------------|
+| `bronze_ej_crm_feed` | Client master records (JSON payload) | `client_id`, `payload_json`, `ingested_at`, `source_system`, `ingest_date` |
+| `bronze_ej_position_feed` | Custodian positions (pre/post drift) | `client_id`, `portfolio_id`, `security_id`, `asset_class`, `market_value_usd`, `snapshot_phase`, `ingested_at` |
+| `bronze_ej_market_shock_feed` | Market event payload | `payload_json`, `ingested_at`, `source_system` |
+
+### 🥈 Silver Layer — Cleansed & Enriched
+
+| Table | Description | Key Columns |
+|-------|-------------|-------------|
+| `silver_ej_holdings` | Holdings with pre/post-drift weights | `client_id`, `portfolio_id`, `security_id`, `asset_class`, `market_value_usd`, `weight_pct`, `snapshot_phase` |
+| `silver_ej_allocation_snapshots` | Portfolio-level equity/FI percentages | `client_id`, `portfolio_id`, `snapshot_phase`, `target_equity_pct`, `target_fixed_income_pct`, `equity_pct`, `fixed_income_pct`, `equity_drift_pp` |
+
+### 🥇 Gold Layer — Business-Ready
+
+| Table | Description | Key Columns |
+|-------|-------------|-------------|
+| `gold_ej_portfolio_summary` | Advisor-ready dashboard view | `client_id`, `portfolio_id`, `actual_equity_pct`, `actual_fixed_income_pct`, `equity_drift_pp`, `simulated_market_drift_pp`, `as_of_timestamp` |
+| `client_risk_profiles` | Client risk governance table | `client_id`, `risk_tolerance` (Conservative/Moderate/Aggressive), `max_equity_pct`, `model_portfolio_id` |
+| `portfolio_drift_status` | Drift alert flags for Lakeflow | `client_id`, `portfolio_id`, `drift_pct`, `drift_threshold_pct`, `is_alert`, `checked_at` |
+
+**Code files involved:**
+
+| File | Purpose |
+|------|---------|
+| [pipelines/rebalancing/medallion_pipeline.py](pipelines/rebalancing/medallion_pipeline.py) | 🔧 Core pipeline: `PortfolioDriftMedallionPipeline` class with `build_bronze()`, `build_silver()`, `build_gold()` |
+| [pipelines/rebalancing/config.py](pipelines/rebalancing/config.py) | ⚙️ `PipelineConfig` dataclass (portfolio targets, drift params, client count) |
+| [pipelines/rebalancing/unity_catalog.py](pipelines/rebalancing/unity_catalog.py) | 🔐 UC schema creation with `ensure_schema()` (handles `BadRequest`, `ResourceAlreadyExists`, `ResourceConflict`) |
+| [pipelines/rebalancing/run_pipeline.py](pipelines/rebalancing/run_pipeline.py) | 🚀 CLI entrypoint with `--catalog`, `--schema`, `--num-clients`, `--drift-pp`, `--dry-run` |
+| [pipelines/rebalancing/notebooks/run_portfolio_drift_pipeline.py](pipelines/rebalancing/notebooks/run_portfolio_drift_pipeline.py) | 📓 Databricks notebook wrapper with widget parameters |
+| [pipelines/rebalancing/ddl/medallion_tables.sql](pipelines/rebalancing/ddl/medallion_tables.sql) | 📝 Reference DDL for all Bronze/Silver/Gold tables |
+| [pipelines/gold/ddl_client_risk_profiles.sql](pipelines/gold/ddl_client_risk_profiles.sql) | 📝 Gold DDL for client risk profiles |
+| [pipelines/gold/ddl_portfolio_drift_status.sql](pipelines/gold/ddl_portfolio_drift_status.sql) | 📝 Gold DDL for portfolio drift status |
+| [pipelines/gold/scan_portfolio_drift.sql](pipelines/gold/scan_portfolio_drift.sql) | 🔄 Lakeflow SQL task — MERGE to flag drift alerts |
+
+### 📊 Pipeline Flow
+
+```mermaid
+flowchart LR
+    subgraph Bronze["🥉 Bronze"]
+        B1[CRM Feed]
+        B2[Position Feed]
+        B3[Market Shock Feed]
+    end
+
+    subgraph Silver["🥈 Silver"]
+        S1[Holdings<br/>pre/post weights]
+        S2[Allocation Snapshots<br/>equity/FI %]
+    end
+
+    subgraph Gold["🥇 Gold"]
+        G1[Portfolio Summary]
+        G2[Risk Profiles]
+        G3[Drift Status]
+    end
+
+    B1 & B2 --> S1
+    B2 & B3 --> S2
+    S1 & S2 --> G1
+    B1 --> G2
+    S2 --> G3
+
+    style Bronze fill:#FFF3E0
+    style Silver fill:#E3F2FD
+    style Gold fill:#FFF9C4
+```
+
+---
+
+## 📄 Step 2a — Prospectus Ingestion (Bronze & Silver)
+
+**What it does:** Ingests mutual fund prospectus documents into Bronze, then chunks and enriches them in Silver with metadata for Vector Search indexing.
+
+### 📚 Documents Ingested
+
+| Document ID | Fund Symbol | Fund Name | Share Class |
+|-------------|-------------|-----------|-------------|
+| `doc-ej-lcap-001` | `EJ-LCAP` | Edward Jones Large Cap Index Fund | Institutional |
+| `doc-ej-ibond-001` | `EJ-IBOND` | Edward Jones Core Bond Fund | Class A |
+| `doc-ej-bal65-001` | `EJ-BAL65` | Edward Jones Balanced 65/35 Portfolio Fund | Class C |
+
+### Tables Created
+
+| Layer | Table | Description | Key Columns |
+|:-----:|-------|-------------|-------------|
+| 🥉 | `bronze_prospectus_documents` | Raw prospectus PDFs/text | `document_id`, `file_name`, `raw_bytes`, `ingested_at` |
+| 🥈 | `silver_prospectus_chunks` | Chunked text with metadata (CDF enabled) | `document_id`, `chunk_id`, `fund_symbol`, `fund_name`, `share_class`, `chunk_text`, `ingested_at` |
+
+> ⚡ **Delta Change Data Feed (CDF)** is enabled on `silver_prospectus_chunks` to support Vector Search Delta Sync.
+
+**Code files involved:**
+
+| File | Purpose |
+|------|---------|
+| [pipelines/bronze/ingest_prospectus_pdfs.py](pipelines/bronze/ingest_prospectus_pdfs.py) | 📥 Notebook: stores raw prospectus docs with explicit `StructType` schema |
+| [pipelines/silver/chunk_prospectus_documents.py](pipelines/silver/chunk_prospectus_documents.py) | ✂️ Notebook: chunks text (512 chars), joins fund metadata, enables CDF |
+| [pipelines/silver/ddl_silver_prospectus_chunks.sql](pipelines/silver/ddl_silver_prospectus_chunks.sql) | 📝 Reference DDL for Silver prospectus chunks |
+| [pipelines/bronze/ingest_market_data.py](pipelines/bronze/ingest_market_data.py) | 📥 Notebook: raw market data JSON ingestion |
+| [pipelines/silver/clean_historical_pricing.py](pipelines/silver/clean_historical_pricing.py) | 🧹 Notebook: clean market data → typed pricing history |
+
+---
+
+## 🔍 Step 2b — Vector Search Provisioning
+
+**What it does:** Creates a Mosaic AI Vector Search endpoint and a Delta Sync index on `silver_prospectus_chunks` with managed embeddings for prospectus retrieval.
+
+### 🔧 Vector Search Configuration
+
+| Parameter | Value |
+|-----------|-------|
+| 🌐 Endpoint Name | `wealth-copilot-vs-endpoint` |
+| 🗂️ Index Name | `workspace.wealth_copilot_poc.prospectus_vector_index` |
+| 📊 Source Table | `workspace.wealth_copilot_poc.silver_prospectus_chunks` |
+| 🔑 Primary Key | `chunk_id` |
+| 📝 Embedding Column | `chunk_text` |
+| 🧠 Embedding Model | `databricks-gte-large-en` |
+| 🔄 Sync Mode | `TRIGGERED` |
+| ✅ Status | **ONLINE** (3 rows indexed) |
+
+### 📋 Metadata Columns Synced
+
+`chunk_id` · `document_id` · `fund_symbol` · `fund_name` · `share_class` · `chunk_text` · `ingested_at`
+
+**Code files involved:**
+
+| File | Purpose |
+|------|---------|
+| [vector_search/config.py](vector_search/config.py) | ⚙️ `VectorSearchConfig` dataclass (endpoint, index, embedding settings) |
+| [vector_search/prospectus_vector_search.py](vector_search/prospectus_vector_search.py) | 🔧 `ProspectusVectorSearchProvisioner` — creates endpoint, index, triggers sync, waits for ONLINE |
+| [vector_search/run_provision.py](vector_search/run_provision.py) | 🚀 CLI entrypoint with `--wait-online`, `--query`, `--dry-run` |
+| [vector_search/notebooks/provision_prospectus_vector_search.py](vector_search/notebooks/provision_prospectus_vector_search.py) | 📓 Databricks notebook wrapper with widget parameters |
+
+### 🔄 Provisioning Flow
+
+```mermaid
+flowchart LR
+    A["silver_prospectus_chunks<br/>(CDF enabled)"] -->|Delta Sync| B["Vector Search<br/>Endpoint"]
+    B -->|Managed Embeddings<br/>databricks-gte-large-en| C["prospectus_vector_index<br/>✅ ONLINE"]
+    C -->|Semantic Query| D["🤖 Supervisor Agent"]
+
+    style A fill:#E3F2FD
+    style B fill:#E8F5E9
+    style C fill:#FFF9C4
+    style D fill:#F3E5F5
+```
+
+---
+
+## 🤖 Step 3 — Agent Deployment
+
+**What it does:** Logs the Supervisor Agent as an MLflow model, registers it in Unity Catalog, deploys to a Model Serving endpoint, and runs a smoke test.
+
+### 🧠 Supervisor Agent Architecture
+
+```mermaid
+flowchart TB
+    User["💼 Financial Advisor"] -->|Question| Agent["🤖 WealthCopilotSupervisorAgent<br/>(ResponsesAgent)"]
+
+    Agent -->|1. Prospectus RAG| T1["🔍 search_prospectus<br/>Vector Search Retriever"]
+    Agent -->|2. Calculations| T2["🐍 python_exec<br/>Fractional Share Math"]
+    Agent -->|3. Trade Order| T3["📋 propose_rebalancing_trade<br/>MCP OMS Mock"]
+
+    T1 -->|Results| Agent
+    T2 -->|Results| Agent
+    T3 -->|Results| Agent
+
+    Agent -->|Response| User
+
+    subgraph LLM["LLM Backend"]
+        Gateway["Unity AI Gateway"]
+        Model["Meta Llama 3.3 70B<br/>Instruct"]
+        Gateway --> Model
+    end
+
+    Agent <-->|OpenAI SDK| Gateway
+
+    style Agent fill:#E8F5E9,stroke:#2e7d32,stroke-width:2px
+    style LLM fill:#F3E5F5
+    style T1 fill:#E3F2FD
+    style T2 fill:#FFF3E0
+    style T3 fill:#FCE4EC
+```
+
+### 📦 Deployment Details
+
+| Component | Value |
+|-----------|-------|
+| 🏷️ Registered Model | `workspace.wealth_copilot_poc.wealth_copilot_supervisor_agent` |
+| 🏷️ Model Alias | `champion` |
+| 🌐 Serving Endpoint | `wealth-copilot-agent` |
+| 🧠 LLM Endpoint | `databricks-meta-llama-3-3-70b-instruct` |
+| 🔄 Max Tool Iterations | 10 |
+| 📦 Framework | MLflow 3 `ResponsesAgent` + OpenAI SDK |
+
+### 🔐 Authentication Flow (Serverless)
+
+The agent runs in Databricks serverless notebooks where standard PAT tokens aren't available. Authentication is handled by:
+1. **Notebook context** extracts `DATABRICKS_HOST` and `DATABRICKS_TOKEN` via `dbutils.notebook.entry_point.getDbutils().notebook().getContext()`
+2. These are set as environment variables before agent instantiation
+3. The `_build_openai_client()` function reads env vars and configures the OpenAI SDK for Databricks AI Gateway
+
+### 🛠️ Agent System Prompt
+
+The Supervisor Agent is instructed to:
+- 🎯 Ground answers in data retrieved from tools
+- 🔢 Use `python_exec` for all numeric calculations (no mental math)
+- 📊 Respect the Edward Jones 65/35 model portfolio target
+- ⚠️ Flag portfolio drift exceeding the 5pp threshold
+- 📄 Cite source prospectus/fund when referencing prospectus data
+- 📋 Calculate exact quantities before proposing trades
+
+**Code files involved:**
+
+| File | Purpose |
+|------|---------|
+| [agents/supervisor/supervisor_agent.py](agents/supervisor/supervisor_agent.py) | 🤖 Core agent: `WealthCopilotSupervisorAgent(ResponsesAgent)` with `predict()`, `predict_stream()`, `_run_tool_loop()`, `_dispatch_tool()` |
+| [agents/supervisor/deploy_agent.py](agents/supervisor/deploy_agent.py) | 📓 Deployment notebook: MLflow logging → UC registration → Model Serving → smoke test |
+| [agents/supervisor/langgraph_workflow.py](agents/supervisor/langgraph_workflow.py) | 🔀 Optional LangGraph orchestration with `SupervisorState`, conditional routing nodes |
+
+---
+
+## 📊 All Tables Created
+
+Complete inventory of all Delta tables in `workspace.wealth_copilot_poc`:
+
+### Summary (10 Tables)
+
+| # | Layer | Table Name | Source |
+|:-:|:-----:|------------|--------|
+| 1 | 🥉 Bronze | `bronze_ej_crm_feed` | Step 1 — Medallion Pipeline |
+| 2 | 🥉 Bronze | `bronze_ej_position_feed` | Step 1 — Medallion Pipeline |
+| 3 | 🥉 Bronze | `bronze_ej_market_shock_feed` | Step 1 — Medallion Pipeline |
+| 4 | 🥉 Bronze | `bronze_prospectus_documents` | Step 2a — Prospectus Ingestion |
+| 5 | 🥈 Silver | `silver_ej_holdings` | Step 1 — Medallion Pipeline |
+| 6 | 🥈 Silver | `silver_ej_allocation_snapshots` | Step 1 — Medallion Pipeline |
+| 7 | 🥈 Silver | `silver_prospectus_chunks` | Step 2a — Prospectus Chunking |
+| 8 | 🥇 Gold | `gold_ej_portfolio_summary` | Step 1 — Medallion Pipeline |
+| 9 | 🥇 Gold | `client_risk_profiles` | Step 1 — Medallion Pipeline |
+| 10 | 🥇 Gold | `portfolio_drift_status` | Step 1 — Medallion Pipeline |
+
+### Detailed Column Schemas
+
+<details>
+<summary>🥉 <b>bronze_ej_crm_feed</b> — Client master records</summary>
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `client_id` | STRING | Unique client identifier |
+| `payload_json` | STRING | Raw CRM JSON payload |
+| `ingested_at` | TIMESTAMP | Ingestion timestamp |
+| `source_system` | STRING | Source system name |
+| `ingest_date` | DATE | Partition date |
+
+</details>
+
+<details>
+<summary>🥉 <b>bronze_ej_position_feed</b> — Custodian positions</summary>
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `client_id` | STRING | Client identifier |
+| `portfolio_id` | STRING | Portfolio identifier |
+| `security_id` | STRING | Security/ticker identifier |
+| `asset_class` | STRING | `equity` or `fixed_income` |
+| `market_value_usd` | DOUBLE | Market value in USD |
+| `snapshot_phase` | STRING | `pre_drift` or `post_drift` |
+| `ingested_at` | TIMESTAMP | Ingestion timestamp |
+| `source_system` | STRING | Source system name |
+
+</details>
+
+<details>
+<summary>🥉 <b>bronze_ej_market_shock_feed</b> — Market event payload</summary>
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `payload_json` | STRING | JSON event payload |
+| `ingested_at` | TIMESTAMP | Ingestion timestamp |
+| `source_system` | STRING | Source system name |
+
+</details>
+
+<details>
+<summary>🥉 <b>bronze_prospectus_documents</b> — Raw prospectus docs</summary>
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `document_id` | STRING | Unique document identifier |
+| `file_name` | STRING | Original file name |
+| `raw_bytes` | BINARY | Raw document content |
+| `ingested_at` | TIMESTAMP | Ingestion timestamp |
+
+</details>
+
+<details>
+<summary>🥈 <b>silver_ej_holdings</b> — Enriched holdings</summary>
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `client_id` | STRING | Client identifier |
+| `portfolio_id` | STRING | Portfolio identifier |
+| `security_id` | STRING | Security/ticker |
+| `asset_class` | STRING | Asset class |
+| `market_value_usd` | DOUBLE | Market value |
+| `weight_pct` | DOUBLE | Portfolio weight % |
+| `snapshot_phase` | STRING | `pre_drift` or `post_drift` |
+| `ingested_at` | TIMESTAMP | Original ingestion time |
+| `processed_at` | TIMESTAMP | Silver processing time |
+
+</details>
+
+<details>
+<summary>🥈 <b>silver_ej_allocation_snapshots</b> — Portfolio allocations</summary>
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `client_id` | STRING | Client identifier |
+| `portfolio_id` | STRING | Portfolio identifier |
+| `snapshot_phase` | STRING | Phase (pre/post drift) |
+| `model_portfolio_id` | STRING | Model ID (`EJ-MODEL-6535`) |
+| `target_equity_pct` | DOUBLE | Target equity % (65.0) |
+| `target_fixed_income_pct` | DOUBLE | Target FI % (35.0) |
+| `equity_pct` | DOUBLE | Actual equity % |
+| `fixed_income_pct` | DOUBLE | Actual fixed income % |
+| `equity_drift_pp` | DOUBLE | Drift in percentage points |
+| `processed_at` | TIMESTAMP | Processing timestamp |
+
+</details>
+
+<details>
+<summary>🥈 <b>silver_prospectus_chunks</b> — Chunked prospectus text</summary>
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `document_id` | STRING | Source document ID |
+| `chunk_id` | STRING | Unique chunk UUID |
+| `fund_symbol` | STRING | Fund ticker symbol |
+| `fund_name` | STRING | Fund display name |
+| `share_class` | STRING | Share class |
+| `chunk_text` | STRING | Text chunk (512 chars) |
+| `ingested_at` | TIMESTAMP | Original ingestion time |
+| `processed_at` | TIMESTAMP | Chunking timestamp |
+
+> ⚡ Delta Change Data Feed (CDF) enabled for Vector Search sync
+
+</details>
+
+<details>
+<summary>🥇 <b>gold_ej_portfolio_summary</b> — Advisor dashboard</summary>
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `client_id` | STRING | Client identifier |
+| `portfolio_id` | STRING | Portfolio identifier |
+| `model_portfolio_id` | STRING | Model ID |
+| `firm_name` | STRING | Firm name |
+| `target_equity_pct` | DOUBLE | Target equity % |
+| `target_fixed_income_pct` | DOUBLE | Target FI % |
+| `actual_equity_pct` | DOUBLE | Current equity % |
+| `actual_fixed_income_pct` | DOUBLE | Current FI % |
+| `equity_drift_pp` | DOUBLE | Drift (pp) |
+| `simulated_market_drift_pp` | DOUBLE | Simulated market shock |
+| `as_of_timestamp` | TIMESTAMP | Snapshot time |
+
+</details>
+
+<details>
+<summary>🥇 <b>client_risk_profiles</b> — Risk governance</summary>
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `client_id` | STRING | Client identifier |
+| `risk_tolerance` | STRING | `Conservative` / `Moderate` / `Aggressive` |
+| `max_equity_pct` | DOUBLE | Max equity (50/65/80%) |
+| `model_portfolio_id` | STRING | Model portfolio ID |
+| `as_of_date` | DATE | Effective date |
+| `updated_at` | TIMESTAMP | Last update time |
+
+</details>
+
+<details>
+<summary>🥇 <b>portfolio_drift_status</b> — Drift alerts</summary>
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `client_id` | STRING | Client identifier |
+| `portfolio_id` | STRING | Portfolio identifier |
+| `drift_pct` | DOUBLE | Absolute drift vs model |
+| `drift_threshold_pct` | DOUBLE | Alert threshold (5.0) |
+| `is_alert` | BOOLEAN | True when drift > threshold |
+| `checked_at` | TIMESTAMP | Check timestamp |
+
+</details>
+
+---
+
+## 🔍 Vector Search Index
+
+| Property | Value |
+|----------|-------|
+| **Index FQN** | `workspace.wealth_copilot_poc.prospectus_vector_index` |
+| **Source Table** | `workspace.wealth_copilot_poc.silver_prospectus_chunks` |
+| **Endpoint** | `wealth-copilot-vs-endpoint` |
+| **Embedding Model** | `databricks-gte-large-en` (managed) |
+| **Primary Key** | `chunk_id` |
+| **Embedding Column** | `chunk_text` |
+| **Sync Mode** | `TRIGGERED` |
+| **Rows Indexed** | 3 |
+| **Status** | ✅ ONLINE |
+
+---
+
+## ⏰ Databricks Jobs
+
+### 📋 Deployed Jobs
+
+| # | Job Name | Job ID | Type | Purpose | Status |
+|:-:|----------|--------|------|---------|:------:|
+| 1 | step1-medallion | `638928199780174` | Notebook | Medallion pipeline (8 tables) | ✅ Succeeded |
+| 2 | step2a-bronze-prospectus-ingest | `795150821182072` | Notebook | Bronze prospectus ingestion | ✅ Succeeded |
+| 3 | step2a-silver-prospectus-chunking | `187540391037234` | Notebook | Silver prospectus chunking | ✅ Succeeded |
+| 4 | step2b-vector-search-provision | `156980543159490` | Notebook | Vector Search provisioning | ✅ Succeeded |
+| 5 | step3-deploy-supervisor-agent | `23252064858783` | Notebook | Agent deployment | ✅ Succeeded |
+
+### 📅 Scheduled Jobs (Lakeflow)
+
+| Job | Schedule | Task Type | Purpose |
+|-----|----------|-----------|---------|
+| `wealth_copilot_portfolio_drift_scan` | Daily @ 06:00 UTC | SQL | Scans `portfolio_drift_status`, flags clients where `drift_pct > drift_threshold_pct` |
+
+**Job definition:** [resources/jobs/portfolio_drift_scan.job.yml](resources/jobs/portfolio_drift_scan.job.yml)
+
+> All jobs use **serverless compute** (`client: "5"`) — no classic clusters required.
+
+---
+
+## 🛠️ Agent Tools
+
+The Supervisor Agent orchestrates three tools via OpenAI function-calling:
+
+### 1. 🔍 `search_prospectus` — Vector Search Retriever
+
+| Property | Value |
+|----------|-------|
+| **File** | [tools/vector_search_retriever.py](tools/vector_search_retriever.py) |
+| **Function** | `search_prospectus(query, num_results=5, filters=None)` |
+| **Index** | `prospectus_vector_index` |
+| **Returns** | JSON array of matching chunks with metadata |
+
+**Input parameters:**
+- `query` (string) — Natural language search query
+- `num_results` (int, default 5) — Number of results to return
+
+### 2. 🐍 `python_exec` — Code Execution
+
+| Property | Value |
+|----------|-------|
+| **File** | [tools/python_exec_tool.py](tools/python_exec_tool.py) |
+| **Function** | `python_exec(code)` |
+| **Backend** | Databricks SQL Statement Execution API |
+| **Returns** | JSON with execution result (stdout/error) |
+
+**Input parameters:**
+- `code` (string) — Python code snippet for fractional share calculations
+
+### 3. 📋 `propose_rebalancing_trade` — MCP OMS Mock
+
+| Property | Value |
+|----------|-------|
+| **File** | [tools/mcp_oms/oms_mock.py](tools/mcp_oms/oms_mock.py) |
+| **Function** | `propose_rebalancing_trade(client_id, portfolio_id, trades)` |
+| **Returns** | Mock order confirmation with order ID, legs, compliance check |
+
+**Input parameters:**
+- `client_id` (string) — Client identifier
+- `portfolio_id` (string) — Portfolio identifier
+- `trades` (string) — JSON-encoded array of trade legs
+
+**Sample response:**
+```json
+{
+  "order_id": "ORD-a1b2c3d4e5f6",
+  "status": "PROPOSED",
+  "compliance_check": "PASSED",
+  "mcp_connection": "unity_catalog.mcp_oms_mock",
+  "legs": [
+    {
+      "leg_id": "LEG-001",
+      "side": "SELL",
+      "quantity": 12.5,
+      "order_type": "MARKET"
+    }
+  ]
+}
+```
+
+---
+
+## 🖥️ Applications
+
+### 🔌 FastAPI Backend
+
+| Property | Value |
+|----------|-------|
+| **File** | [apps/api/main.py](apps/api/main.py) |
+| **Config** | [apps/api/app.yaml](apps/api/app.yaml) |
+| **Framework** | FastAPI + Uvicorn |
+
+**Endpoints:**
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/health` | Liveness probe |
+| `POST` | `/api/v1/copilot/query` | Agent inference (question → answer) |
+| `GET` | `/api/v1/config` | Runtime configuration |
+
+### 📊 Streamlit UI
+
+| Property | Value |
+|----------|-------|
+| **File** | [apps/ui/streamlit_app.py](apps/ui/streamlit_app.py) |
+| **Config** | [apps/ui/app.yaml](apps/ui/app.yaml) |
+| **Framework** | Streamlit |
+
+**Features:**
+- 💬 Natural language query interface
+- 👤 Client ID selector
+- 📊 Response display with source citations
+- 🔐 OAuth integration for Databricks Apps
+
+### 🌐 React Web (Future)
+
+| Property | Value |
+|----------|-------|
+| **Directory** | [apps/web/](apps/web/) |
+| **Status** | 📋 Scaffold only (out of scope for POC) |
+
+---
+
+## 📈 Evaluation & Monitoring
+
+### 🧪 Agent Evaluation
+
+| Property | Value |
+|----------|-------|
+| **File** | [evaluation/evaluate_supervisor_agent.py](evaluation/evaluate_supervisor_agent.py) |
+| **Framework** | MLflow 3 with built-in LLM judges |
+| **Experiment** | `/Shared/wealth_copilot_poc/agent_eval` |
+
+**Scorers (mandatory per spec):**
+
+| Scorer | Type | What it Measures |
+|--------|------|------------------|
+| `RelevanceToQuery()` | Databricks LLM Judge | Response relevance to user question |
+| `RetrievalRelevance()` | Databricks LLM Judge | Retrieved context relevance |
+| `Safety()` | Databricks LLM Judge | Response safety and appropriateness |
+
+**Test cases:**
+1. *"What is the drift status for client-001?"*
+2. *"Summarize prospectus risk for fund XYZ."*
+
+### 📡 Monitoring
+
+| Component | Mechanism |
+|-----------|-----------|
+| **MLflow Tracing** | `@mlflow.trace` decorators on agent, tool loop, and individual tools |
+| **AI Gateway Logging** | Inference table: `wealth_copilot_gateway_*` tables |
+| **Spend Controls** | Per-user $50/month budget via Unity AI Gateway |
+
+---
+
+## 📁 Repository Structure
+
+```
+wealth-copilot/
+│
+├── 📄 README.md                          ← You are here
+├── 📄 WealthCopilot_Spec.md              ← Technical boundaries spec
+├── 📄 databricks.yml                     ← Asset Bundle configuration
+├── 📄 pyproject.toml                     ← Python project config (uv)
+├── 📄 .env.example                       ← Environment variable template
+├── 📄 .python-version                    ← Python 3.11 pin
+│
+├── 🤖 agents/                            ← Agentic Intelligence Layer
+│   └── supervisor/
+│       ├── supervisor_agent.py           ← Core ResponsesAgent (Step 3)
+│       ├── deploy_agent.py               ← MLflow + Model Serving notebook
+│       └── langgraph_workflow.py         ← Optional LangGraph orchestration
+│
+├── 🛠️ tools/                             ← Agent Tool Implementations
+│   ├── vector_search_retriever.py        ← search_prospectus tool
+│   ├── python_exec_tool.py               ← python_exec tool
+│   └── mcp_oms/
+│       └── oms_mock.py                   ← propose_rebalancing_trade mock
+│
+├── 🔄 pipelines/                         ← Medallion Data Pipelines
+│   ├── bronze/
+│   │   ├── ingest_market_data.py         ← Raw market JSON ingestion
+│   │   └── ingest_prospectus_pdfs.py     ← Raw prospectus ingestion
+│   ├── silver/
+│   │   ├── clean_historical_pricing.py   ← Cleaned pricing data
+│   │   ├── chunk_prospectus_documents.py ← Prospectus chunking + CDF
+│   │   └── ddl_silver_prospectus_chunks.sql
+│   ├── gold/
+│   │   ├── ddl_client_risk_profiles.sql  ← Risk profiles DDL
+│   │   ├── ddl_portfolio_drift_status.sql← Drift status DDL
+│   │   └── scan_portfolio_drift.sql      ← Lakeflow drift scan SQL
+│   └── rebalancing/
+│       ├── medallion_pipeline.py         ← Core pipeline orchestrator
+│       ├── config.py                     ← Pipeline configuration
+│       ├── unity_catalog.py              ← UC schema management
+│       ├── run_pipeline.py               ← CLI entrypoint
+│       ├── ddl/
+│       │   └── medallion_tables.sql      ← Reference DDLs
+│       └── notebooks/
+│           └── run_portfolio_drift_pipeline.py
+│
+├── 🔍 vector_search/                     ← Vector Search Provisioning
+│   ├── config.py                         ← VectorSearchConfig
+│   ├── prospectus_vector_search.py       ← Provisioner class
+│   ├── prospectus_index.py               ← Index utilities
+│   ├── run_provision.py                  ← CLI entrypoint
+│   └── notebooks/
+│       └── provision_prospectus_vector_search.py
+│
+├── 🏗️ infrastructure/                    ← Governance & Provisioning
+│   └── provision_unity_catalog_and_ai_governance.py
+│
+├── 🖥️ apps/                              ← Databricks Applications
+│   ├── api/
+│   │   ├── main.py                       ← FastAPI backend
+│   │   ├── app.yaml                      ← Databricks App config
+│   │   └── requirements.txt
+│   ├── ui/
+│   │   ├── streamlit_app.py              ← Streamlit frontend
+│   │   ├── app.yaml                      ← Databricks App config
+│   │   └── requirements.txt
+│   └── web/
+│       └── README.md                     ← React scaffold (future)
+│
+├── 📈 evaluation/                        ← Agent Quality Evaluation
+│   └── evaluate_supervisor_agent.py      ← MLflow 3 LLM judges
+│
+├── ⏰ resources/                          ← Databricks Asset Bundle Resources
+│   └── jobs/
+│       └── portfolio_drift_scan.job.yml  ← Lakeflow drift scan job
+│
+├── 📡 monitoring/
+│   └── README.md                         ← Monitoring documentation
+│
+└── 🔧 scripts/
+    └── setup_local_env.sh                ← Local dev environment bootstrap
+```
+
+---
+
+## 📖 File Reference
+
+### Core Agent Files
+
+| File | Key Exports | Purpose |
+|------|-------------|---------|
+| [agents/supervisor/supervisor_agent.py](agents/supervisor/supervisor_agent.py) | `WealthCopilotSupervisorAgent` | MLflow ResponsesAgent with OpenAI tool-calling loop |
+| [agents/supervisor/deploy_agent.py](agents/supervisor/deploy_agent.py) | *(notebook)* | 5-section deployment: env → log → register → serve → smoke test |
+| [agents/supervisor/langgraph_workflow.py](agents/supervisor/langgraph_workflow.py) | `build_supervisor_graph()` | Optional LangGraph state machine with conditional routing |
+
+### Tool Files
+
+| File | Key Exports | Purpose |
+|------|-------------|---------|
+| [tools/vector_search_retriever.py](tools/vector_search_retriever.py) | `search_prospectus()`, `SEARCH_PROSPECTUS_SCHEMA` | Queries Mosaic AI Vector Search index |
+| [tools/python_exec_tool.py](tools/python_exec_tool.py) | `python_exec()`, `PYTHON_EXEC_SCHEMA` | Executes Python via SQL Statement API |
+| [tools/mcp_oms/oms_mock.py](tools/mcp_oms/oms_mock.py) | `propose_rebalancing_trade()`, `PROPOSE_TRADE_SCHEMA` | Mock OMS with order ID generation |
+
+### Pipeline Files
+
+| File | Key Exports | Purpose |
+|------|-------------|---------|
+| [pipelines/rebalancing/medallion_pipeline.py](pipelines/rebalancing/medallion_pipeline.py) | `PortfolioDriftMedallionPipeline` | Full Bronze → Silver → Gold orchestrator |
+| [pipelines/rebalancing/config.py](pipelines/rebalancing/config.py) | `PipelineConfig` | Frozen dataclass with portfolio parameters |
+| [pipelines/rebalancing/unity_catalog.py](pipelines/rebalancing/unity_catalog.py) | `ensure_schema()` | UC schema creation with error handling |
+| [pipelines/rebalancing/run_pipeline.py](pipelines/rebalancing/run_pipeline.py) | `main()` | CLI with argparse |
+
+### Vector Search Files
+
+| File | Key Exports | Purpose |
+|------|-------------|---------|
+| [vector_search/prospectus_vector_search.py](vector_search/prospectus_vector_search.py) | `ProspectusVectorSearchProvisioner` | Endpoint + index creation, sync, wait for ONLINE |
+| [vector_search/config.py](vector_search/config.py) | `VectorSearchConfig` | Frozen dataclass with VS settings |
+| [vector_search/run_provision.py](vector_search/run_provision.py) | `main()` | CLI with argparse |
+
+### Infrastructure & Apps
+
+| File | Key Exports | Purpose |
+|------|-------------|---------|
+| [infrastructure/provision_unity_catalog_and_ai_governance.py](infrastructure/provision_unity_catalog_and_ai_governance.py) | `ensure_schema()`, budget functions | UC + AI Gateway provisioning |
+| [apps/api/main.py](apps/api/main.py) | `app` (FastAPI) | REST API with health, query, config endpoints |
+| [apps/ui/streamlit_app.py](apps/ui/streamlit_app.py) | *(Streamlit app)* | Chat-style UI for advisors |
+| [evaluation/evaluate_supervisor_agent.py](evaluation/evaluate_supervisor_agent.py) | `predict_fn()` | MLflow 3 evaluation with 3 LLM judges |
+
+---
+
+## ⚙️ Configuration Reference
+
+### Environment Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DATABRICKS_HOST` | — | Workspace URL |
+| `DATABRICKS_TOKEN` | — | PAT or managed credential |
+| `DATABRICKS_ACCOUNT_ID` | — | For account-level budgets |
+| `UNITY_CATALOG_NAME` | `workspace` | Unity Catalog name |
+| `UNITY_SCHEMA_NAME` | `wealth_copilot_poc` | Schema name |
+| `DATABRICKS_WAREHOUSE_ID` | `6bbd40e99a6f394c` | SQL Warehouse ID |
+| `VECTOR_SEARCH_ENDPOINT` | `wealth-copilot-vs-endpoint` | VS endpoint name |
+| `VECTOR_SEARCH_EMBEDDING_MODEL` | `databricks-gte-large-en` | Embedding model |
+| `VECTOR_SEARCH_SYNC_MODE` | `TRIGGERED` | `TRIGGERED` or `CONTINUOUS` |
+| `WEALTH_COPILOT_API_BASE_URL` | `http://127.0.0.1:8000` | FastAPI base URL |
+| `BUDGET_ALERT_EMAILS` | — | Budget notification emails |
+| `MLFLOW_EXPERIMENT` | `/Shared/wealth_copilot_poc/agent_eval` | Evaluation experiment path |
+
+### Databricks Asset Bundle Variables ([databricks.yml](databricks.yml))
+
+| Variable | Default | Usage |
+|----------|---------|-------|
+| `catalog` | `workspace` | UC catalog for all tables |
+| `schema` | `wealth_copilot_poc` | UC schema |
+| `sql_warehouse_id` | `6bbd40e99a6f394c` | Serverless warehouse |
+
+### Python Dependencies ([pyproject.toml](pyproject.toml))
+
+| Group | Packages |
+|-------|----------|
+| **Core** | `databricks-sdk>=0.44.0`, `fastapi>=0.115.0`, `uvicorn`, `streamlit>=1.38.0`, `httpx`, `pydantic-settings`, `python-dotenv` |
+| **Agent** | `mlflow>=3.1.0`, `langgraph>=0.2.0`, `openai>=1.40.0`, `pydantic>=2.7.0` |
+| **Eval** | `mlflow>=3.1.0` |
+| **Cluster** | `pyspark>=3.5.0` |
+| **Dev** | `ruff`, `pytest` |
+
+---
+
+## 🚀 Quick Start
+
+### 1️⃣ Local Environment Setup
 
 ```bash
-# Run Silver first: pipelines/silver/chunk_prospectus_documents
-export DATABRICKS_WAREHOUSE_ID=<sql-warehouse-id>
+# Clone and bootstrap
+git clone https://github.com/Nits02/wealth-copilot.git
+cd wealth-copilot
+
+chmod +x scripts/setup_local_env.sh
+./scripts/setup_local_env.sh
+
+# Edit .env with your workspace credentials
+cp .env.example .env
+```
+
+### 2️⃣ Infrastructure Provisioning
+
+```bash
+# Dry run first
+uv run python infrastructure/provision_unity_catalog_and_ai_governance.py --dry-run
+
+# Execute
+uv run python infrastructure/provision_unity_catalog_and_ai_governance.py
+```
+
+### 3️⃣ Run Pipelines
+
+```bash
+# Step 1: Medallion pipeline
+uv sync --extra cluster
+uv run python -m pipelines.rebalancing.run_pipeline \
+  --catalog workspace --schema wealth_copilot_poc
+
+# Step 2: Vector Search
 uv run python -m vector_search.run_provision --wait-online
 ```
 
-See [vector_search/README.md](vector_search/README.md).
-
-## Portfolio rebalancing pipeline (Step 1)
-
-Generates dummy **Edward Jones** portfolios (target **65/35**), simulates **5pp equity drift**, and writes governed Delta tables:
+### 4️⃣ Deploy Agent
 
 ```bash
-# On Databricks: run pipelines/rebalancing/notebooks/run_portfolio_drift_pipeline
-uv sync --extra cluster
-uv run python -m pipelines.rebalancing.run_pipeline --catalog main --schema wealth_copilot_poc
-```
-
-| Layer | Tables |
-|-------|--------|
-| Bronze | `bronze_ej_crm_feed`, `bronze_ej_position_feed`, `bronze_ej_market_shock_feed` |
-| Silver | `silver_ej_holdings`, `silver_ej_allocation_snapshots` |
-| Gold | `gold_ej_portfolio_summary`, `client_risk_profiles`, `portfolio_drift_status` |
-
-## Quick start
-
-```bash
-chmod +x scripts/setup_local_env.sh
-./scripts/setup_local_env.sh
-# Edit .env — DATABRICKS_HOST, DATABRICKS_ACCOUNT_ID, UNITY_* , BUDGET_ALERT_EMAILS
-
-uv run python infrastructure/provision_unity_catalog_and_ai_governance.py --dry-run
-uv run python infrastructure/provision_unity_catalog_and_ai_governance.py
-
-# Apps (local)
-uv run uvicorn apps.api.main:app --reload --host 127.0.0.1 --port 8000
-uv run streamlit run apps/ui/streamlit_app.py
-
-# Agent evaluation (MLflow 3 judges — requires Databricks workspace)
-uv sync --extra agent --extra eval
-uv run python evaluation/evaluate_supervisor_agent.py
-```
-
-## Repository layout
-
-| Path | Spec section | Purpose |
-|------|----------------|---------|
-| [WealthCopilot_Spec.md](WealthCopilot_Spec.md) | — | Technical boundaries for AI assistants |
-| [scripts/setup_local_env.sh](scripts/setup_local_env.sh) | §2 | uv + Databricks CLI bootstrap |
-| [infrastructure/](infrastructure/) | §2, §6 | UC schema + Unity AI Gateway governance |
-| [pipelines/rebalancing/](pipelines/rebalancing/) | Step 1 | Edward Jones 65/35 drift → Bronze/Silver/Gold |
-| [pipelines/bronze/](pipelines/bronze/) | §3 | Raw JSON + PDF ingest |
-| [pipelines/silver/](pipelines/silver/) | §3 | Cleansed pricing + chunked prospectuses |
-| [pipelines/gold/](pipelines/gold/) | §3 | `client_risk_profiles`, `portfolio_drift_status` |
-| [vector_search/](vector_search/) | §3 | `prospectus_vector_index` |
-| [agents/supervisor/](agents/supervisor/) | §4 | **ResponsesAgent** (required) |
-| [tools/](tools/) | §4 | `system.ai.python_exec`, MCP OMS mock |
-| [evaluation/](evaluation/) | §6 | MLflow 3: RelevanceToQuery, RetrievalRelevance, Safety |
-| [resources/jobs/](resources/jobs/) | §6 | Lakeflow Jobs YAML (not Airflow) |
-| [apps/api/](apps/api/) | §5 | FastAPI Databricks App |
-| [apps/ui/](apps/ui/) | §5 | Streamlit Databricks App |
-| [apps/web/](apps/web/) | §5 | React scaffold (future) |
-| [databricks.yml](databricks.yml) | §6 | Asset bundle root |
-
-## Deploy bundle job
-
-```bash
-# Set sql_warehouse_id in databricks.yml or target variables
+# Deploy via Databricks Asset Bundle
 databricks bundle validate
 databricks bundle deploy -t dev
 ```
 
-## Authentication
+### 5️⃣ Run Applications (Local)
 
-| Context | Configuration |
-|---------|----------------|
-| Local dev | `databricks auth login --host https://YOUR_WORKSPACE...` or `DATABRICKS_TOKEN` |
-| Account budgets | `DATABRICKS_ACCOUNT_ID` |
-| Databricks Apps | `x-forwarded-access-token` header |
+```bash
+# FastAPI backend
+uv run uvicorn apps.api.main:app --reload --host 127.0.0.1 --port 8000
+
+# Streamlit frontend (separate terminal)
+uv run streamlit run apps/ui/streamlit_app.py
+```
+
+### 6️⃣ Evaluate Agent
+
+```bash
+uv sync --extra agent --extra eval
+uv run python evaluation/evaluate_supervisor_agent.py
+```
+
+---
+
+## 🔐 Authentication
+
+| Context | Method |
+|---------|--------|
+| 🖥️ Local Development | `databricks auth login --host https://YOUR_WORKSPACE` or `DATABRICKS_TOKEN` env var |
+| 🏢 Account Budgets | `DATABRICKS_ACCOUNT_ID` environment variable |
+| 📓 Serverless Notebooks | `dbutils.notebook.entry_point.getDbutils().notebook().getContext()` |
+| 🖥️ Databricks Apps | `x-forwarded-access-token` header (managed OAuth) |
+| 🤖 Model Serving | Automatic via Model Serving runtime |
+
+---
+
+<div align="center">
+
+---
+
+**Built with ❤️ on the Databricks Data Intelligence Platform**
+
+*Catalog: `workspace` · Schema: `wealth_copilot_poc` · Region: AWS*
+
+</div>
