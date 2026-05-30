@@ -47,6 +47,7 @@
 - [Configuration Reference](#-configuration-reference)
 - [Quick Start](#-quick-start)
 - [Authentication](#-authentication)
+- [Cost Optimization — Stop & Restart Resources](#-cost-optimization--stop--restart-resources)
 
 ---
 
@@ -1288,6 +1289,106 @@ uv run python evaluation/evaluate_supervisor_agent.py
 | 📓 Serverless Notebooks | `dbutils.notebook.entry_point.getDbutils().notebook().getContext()` |
 | 🖥️ Databricks Apps | `x-forwarded-access-token` header (managed OAuth) |
 | 🤖 Model Serving | Automatic via Model Serving runtime |
+
+---
+
+## 💰 Cost Optimization — Stop & Restart Resources
+
+When pausing development, shut down billable resources to avoid unnecessary costs. All commands below use the Databricks CLI.
+
+> **Prerequisite:** Set `DATABRICKS_CONFIG_PROFILE="nitesh.sharma@live.com"` or export it in your shell.
+
+### 🛑 Stopping Resources
+
+```bash
+export DATABRICKS_CONFIG_PROFILE="nitesh.sharma@live.com"
+
+# 1. Delete the Model Serving endpoint (biggest cost driver)
+databricks serving-endpoints delete wealth-copilot-agent
+
+# 2. Delete the Vector Search endpoint
+curl -s -X DELETE "https://dbc-e2a69527-11c2.cloud.databricks.com/api/2.0/vector-search/endpoints/wealth-copilot-vs-endpoint" \
+  -H "Authorization: Bearer $(databricks auth token --host https://dbc-e2a69527-11c2.cloud.databricks.com | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')"
+
+# 3. Stop both Databricks Apps
+databricks apps stop wealth-copilot-api
+databricks apps stop wealth-copilot-ui
+
+# 4. SQL Warehouse — auto-suspends after idle timeout (no action needed)
+#    Verify: databricks warehouses get 6bbd40e99a6f394c -o json | python3 -c "import sys,json; print(json.load(sys.stdin)['state'])"
+```
+
+> **Note:** Databricks-managed foundation model endpoints (e.g. `databricks-meta-llama-3-3-70b-instruct`) are **not billed to your workspace** — no need to stop them.
+
+### 🔄 Restarting Resources (Full Sequence)
+
+When resuming work, recreate resources in this order:
+
+#### Step 1 — Recreate Vector Search Endpoint & Re-provision Index
+
+```bash
+# This creates the VS endpoint and syncs the index
+uv run python -m vector_search.run_provision --wait-online
+```
+
+#### Step 2 — Redeploy the Agent (Model Serving Endpoint)
+
+```bash
+# Option A: Via Databricks Asset Bundle
+databricks bundle validate
+databricks bundle deploy -t dev
+
+# Option B: Run the deploy notebook directly in the workspace
+# Navigate to /Repos/nitesh.sharma@live.com/wealth-copilot/agents/supervisor/deploy_agent.py
+```
+
+#### Step 3 — Grant Unity Catalog Permissions to New Service Principal
+
+Each endpoint recreation creates a **new System Service Principal** with a different UUID. You must grant it access to query Gold tables.
+
+```sql
+-- 1. Discover the new SP UUID (run via python_exec tool or a notebook):
+--    from databricks.sdk import WorkspaceClient
+--    print(WorkspaceClient().current_user.me().user_name)
+
+-- 2. Grant UC permissions (replace <service-principal-uuid> with actual value):
+GRANT USE CATALOG ON CATALOG workspace TO `<service-principal-uuid>`;
+GRANT USE SCHEMA ON SCHEMA workspace.wealth_copilot_poc TO `<service-principal-uuid>`;
+GRANT SELECT ON SCHEMA workspace.wealth_copilot_poc TO `<service-principal-uuid>`;
+```
+
+#### Step 4 — Grant Endpoint Access to Users
+
+```bash
+# Grant CAN_QUERY permission so apps can call the endpoint
+curl -s -X PATCH "https://dbc-e2a69527-11c2.cloud.databricks.com/api/2.0/serving-endpoints/wealth-copilot-agent/permissions" \
+  -H "Authorization: Bearer $(databricks auth token --host https://dbc-e2a69527-11c2.cloud.databricks.com | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')" \
+  -H "Content-Type: application/json" \
+  -d '{"access_control_list": [{"group_name": "users", "permission_level": "CAN_QUERY"}]}'
+```
+
+#### Step 5 — Restart Databricks Apps
+
+```bash
+databricks apps start wealth-copilot-api
+databricks apps start wealth-copilot-ui
+```
+
+#### Step 6 — Sync Databricks Repo (if code was updated)
+
+```bash
+databricks repos update 2506644168332764 --branch main
+```
+
+### ✅ Verification Checklist
+
+| # | Check | Command |
+|---|-------|--------|
+| 1 | VS endpoint online | `databricks vector-search endpoints list` or check workspace UI |
+| 2 | Serving endpoint ready | `databricks serving-endpoints get wealth-copilot-agent -o json \| python3 -c "import sys,json; print(json.load(sys.stdin)['state'])"` |
+| 3 | SP grants applied | Run `SELECT * FROM workspace.wealth_copilot_poc.gold_portfolio_drift_status LIMIT 1` via agent |
+| 4 | Apps running | `databricks apps get wealth-copilot-api -o json` / `databricks apps get wealth-copilot-ui -o json` |
+| 5 | End-to-end test | Open Streamlit UI → ask *"What is the drift for client EJ-00001?"* |
 
 ---
 
