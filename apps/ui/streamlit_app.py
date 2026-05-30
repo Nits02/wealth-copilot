@@ -11,6 +11,7 @@ In Databricks Apps, user identity is available via::
 from __future__ import annotations
 
 import os
+import time
 
 import httpx
 import streamlit as st
@@ -20,11 +21,162 @@ st.set_page_config(
     page_title="Intelligent Wealth Co-Pilot",
     page_icon="💼",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
 # Base URL of the FastAPI app — local default; override in Databricks App env.
 API_BASE = os.getenv("WEALTH_COPILOT_API_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 
+# ---------------------------------------------------------------------------
+# Suggested questions for quick access
+# ---------------------------------------------------------------------------
+SUGGESTED_QUESTIONS = [
+    {
+        "icon": "🔍",
+        "label": "Prospectus Risk Factors",
+        "question": "What are the risk factors for the Edward Jones Large Cap Index Fund?",
+        "client_id": "EJ-00001",
+    },
+    {
+        "icon": "📊",
+        "label": "Portfolio Drift Analysis",
+        "question": "Show me the portfolio drift for client EJ-00001 and tell me if rebalancing is needed",
+        "client_id": "EJ-00001",
+    },
+    {
+        "icon": "📈",
+        "label": "Client Allocation Check",
+        "question": "What is the current equity allocation for client EJ-00002 vs the 65/35 target?",
+        "client_id": "EJ-00002",
+    },
+    {
+        "icon": "⚠️",
+        "label": "Drift Alerts",
+        "question": "Which clients have portfolio drift exceeding the 5% threshold?",
+        "client_id": "EJ-00001",
+    },
+    {
+        "icon": "📋",
+        "label": "Rebalancing Trade",
+        "question": "Propose a rebalancing trade for client EJ-00001 to bring them back to the 65/35 target allocation",
+        "client_id": "EJ-00001",
+    },
+    {
+        "icon": "🏦",
+        "label": "Fund Comparison",
+        "question": "Compare the Edward Jones Large Cap Index Fund with the Balanced 65/35 Portfolio Fund",
+        "client_id": "EJ-00001",
+    },
+]
+
+# ---------------------------------------------------------------------------
+# Custom CSS for a polished look
+# ---------------------------------------------------------------------------
+st.markdown("""
+<style>
+    /* Header styling */
+    .main-header {
+        background: linear-gradient(135deg, #1a237e 0%, #283593 50%, #3949ab 100%);
+        padding: 1.5rem 2rem;
+        border-radius: 12px;
+        margin-bottom: 1.5rem;
+        color: white;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+    .main-header h1 {
+        color: white !important;
+        margin: 0;
+        font-size: 1.8rem;
+    }
+    .main-header p {
+        color: rgba(255,255,255,0.85);
+        margin: 0.3rem 0 0 0;
+        font-size: 0.95rem;
+    }
+
+    /* Suggested question cards */
+    .suggestion-card {
+        background: #f8f9fa;
+        border: 1px solid #e9ecef;
+        border-radius: 10px;
+        padding: 0.8rem 1rem;
+        margin-bottom: 0.5rem;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .suggestion-card:hover {
+        background: #e3f2fd;
+        border-color: #90caf9;
+        transform: translateY(-1px);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+
+    /* Tool call badges */
+    .tool-badge {
+        display: inline-block;
+        padding: 0.25rem 0.75rem;
+        border-radius: 20px;
+        font-size: 0.8rem;
+        font-weight: 500;
+        margin-right: 0.5rem;
+        margin-bottom: 0.3rem;
+    }
+    .tool-badge-search { background: #e3f2fd; color: #1565c0; border: 1px solid #90caf9; }
+    .tool-badge-python { background: #fff3e0; color: #e65100; border: 1px solid #ffcc02; }
+    .tool-badge-sql { background: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7; }
+    .tool-badge-trade { background: #fce4ec; color: #c62828; border: 1px solid #ef9a9a; }
+
+    /* Response card */
+    .response-card {
+        background: #ffffff;
+        border: 1px solid #e0e0e0;
+        border-radius: 12px;
+        padding: 1.5rem;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+    }
+
+    /* Status indicators */
+    .status-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        margin-right: 6px;
+    }
+    .status-online { background: #4caf50; }
+    .status-offline { background: #f44336; }
+
+    /* Sidebar styling */
+    [data-testid="stSidebar"] {
+        background: #fafafa;
+    }
+
+    /* Hide default streamlit header */
+    header[data-testid="stHeader"] {
+        background: transparent;
+    }
+
+    /* Chat history styling */
+    .chat-message {
+        padding: 1rem;
+        border-radius: 10px;
+        margin-bottom: 1rem;
+    }
+    .chat-user {
+        background: #e3f2fd;
+        border-left: 4px solid #1976d2;
+    }
+    .chat-assistant {
+        background: #f5f5f5;
+        border-left: 4px solid #7b1fa2;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+
+# ---------------------------------------------------------------------------
+# Helper functions
+# ---------------------------------------------------------------------------
 
 def _auth_headers() -> dict[str, str]:
     """Build auth headers by forwarding the Databricks Apps user token."""
@@ -44,8 +196,8 @@ def fetch_runtime_config() -> dict:
         )
         response.raise_for_status()
         return response.json()
-    except httpx.HTTPError as exc:
-        return {"error": str(exc)}
+    except httpx.HTTPError:
+        return {"error": "API unreachable"}
 
 
 def post_copilot_query(question: str, client_id: str | None) -> dict:
@@ -55,59 +207,207 @@ def post_copilot_query(question: str, client_id: str | None) -> dict:
         f"{API_BASE}/api/v1/copilot/query",
         json=payload,
         headers=_auth_headers(),
-        timeout=60.0,
+        timeout=120.0,
     )
     response.raise_for_status()
     return response.json()
 
 
+def get_tool_badge_class(tool_name: str) -> str:
+    """Map tool name to CSS badge class."""
+    mapping = {
+        "search_prospectus": "tool-badge-search",
+        "python_exec": "tool-badge-python",
+        "execute_sql": "tool-badge-sql",
+        "propose_rebalancing_trade": "tool-badge-trade",
+    }
+    return mapping.get(tool_name, "tool-badge-python")
+
+
+# ---------------------------------------------------------------------------
+# Session state initialization
+# ---------------------------------------------------------------------------
+if "chat_history" not in st.session_state:
+    st.session_state.chat_history = []
+if "selected_client" not in st.session_state:
+    st.session_state.selected_client = "EJ-00001"
+
+
+# ---------------------------------------------------------------------------
+# Main layout
+# ---------------------------------------------------------------------------
+
 def main() -> None:
-    st.title("Intelligent Wealth Co-Pilot")
-    st.caption("Databricks Apps POC — Streamlit UI + FastAPI + Unity Catalog + Unity AI Gateway")
+    # Header
+    st.markdown("""
+    <div class="main-header">
+        <h1>💼 Intelligent Wealth Co-Pilot</h1>
+        <p>Governed AI Assistant for Financial Advisors • Databricks Data Intelligence Platform</p>
+    </div>
+    """, unsafe_allow_html=True)
 
-    # Sidebar: connection status
+    # Sidebar
     with st.sidebar:
-        st.subheader("Runtime")
-        st.code(f"API: {API_BASE}", language=None)
+        st.image("https://img.shields.io/badge/Databricks-Serverless-FF3621?logo=databricks&logoColor=white&style=for-the-badge", use_container_width=True)
+        st.markdown("---")
+
+        # Connection status
+        st.markdown("### 🔌 System Status")
         config = fetch_runtime_config()
-        if "error" in config:
-            st.warning(f"API unreachable: {config['error']}")
-            st.info("Start the API: `uv run uvicorn apps.api.main:app --reload`")
+        if "error" not in config:
+            st.markdown(f'<span class="status-dot status-online"></span> **API Connected**', unsafe_allow_html=True)
+            st.caption(f"Unity Catalog: `{config.get('catalog')}.{config.get('schema')}`")
         else:
-            st.success(f"UC: {config.get('catalog')}.{config.get('schema')}")
+            st.markdown(f'<span class="status-dot status-offline"></span> **API Offline**', unsafe_allow_html=True)
+            st.caption("Start: `uv run uvicorn apps.api.main:app --reload`")
 
-        st.divider()
-        st.markdown(
-            "**Auth (Databricks Apps)**  \n"
-            "User token: `st.context.headers['x-forwarded-access-token']`"
+        st.markdown("---")
+
+        # Client selector
+        st.markdown("### 👤 Client Context")
+        client_options = {
+            "EJ-00001": "EJ-00001 — Moderate Risk",
+            "EJ-00002": "EJ-00002 — Aggressive Risk",
+            "EJ-00003": "EJ-00003 — Conservative Risk",
+        }
+        selected = st.selectbox(
+            "Select Client",
+            options=list(client_options.keys()),
+            format_func=lambda x: client_options[x],
+            index=0,
+            key="client_selector",
         )
+        st.session_state.selected_client = selected
 
-    col_left, col_right = st.columns([1, 1])
+        # Client info card
+        risk_info = {
+            "EJ-00001": ("Moderate", "65%", "🟡"),
+            "EJ-00002": ("Aggressive", "80%", "🔴"),
+            "EJ-00003": ("Conservative", "50%", "🟢"),
+        }
+        risk, max_eq, emoji = risk_info.get(selected, ("Unknown", "N/A", "⚪"))
+        st.info(f"{emoji} **Risk Tolerance:** {risk}\n\n📊 **Max Equity:** {max_eq}\n\n🎯 **Model:** EJ 65/35")
 
-    with col_left:
-        st.subheader("Ask the co-pilot")
-        client_id = st.text_input("Client ID (optional)", placeholder="client-001")
-        question = st.text_area(
-            "Question",
-            placeholder="Summarize portfolio risk for this client vs. model portfolio...",
-            height=140,
-        )
-        submit = st.button("Get insight", type="primary")
+        st.markdown("---")
 
-    with col_right:
-        st.subheader("Response")
-        if submit and question.strip():
-            with st.spinner("Querying governed API..."):
-                try:
-                    result = post_copilot_query(question.strip(), client_id or None)
-                    st.markdown(result.get("answer", ""))
-                    sources = result.get("sources") or []
+        # Tools legend
+        st.markdown("### 🛠️ Available Tools")
+        st.markdown("""
+        - 🔍 **Prospectus Search** — Vector Search RAG
+        - 📊 **SQL Query** — Gold Table Analytics
+        - 🐍 **Python Exec** — Calculations
+        - 📋 **Trade Proposal** — OMS Integration
+        """)
+
+        st.markdown("---")
+        if st.button("🗑️ Clear Chat History", use_container_width=True):
+            st.session_state.chat_history = []
+            st.rerun()
+
+    # Main content area
+    col_main, col_suggestions = st.columns([3, 1])
+
+    with col_suggestions:
+        st.markdown("### 💡 Quick Queries")
+        st.caption("Click to auto-fill")
+
+        for idx, sq in enumerate(SUGGESTED_QUESTIONS):
+            if st.button(
+                f"{sq['icon']} {sq['label']}",
+                key=f"suggestion_{idx}",
+                use_container_width=True,
+            ):
+                st.session_state.selected_client = sq["client_id"]
+                st.session_state["prefill_question"] = sq["question"]
+                st.rerun()
+
+    with col_main:
+        # Chat history display
+        if st.session_state.chat_history:
+            st.markdown("### 💬 Conversation")
+            for entry in st.session_state.chat_history:
+                # User message
+                with st.chat_message("user"):
+                    st.markdown(f"**[{entry.get('client_id', 'N/A')}]** {entry['question']}")
+
+                # Assistant response
+                with st.chat_message("assistant"):
+                    st.markdown(entry["answer"])
+
+                    # Show tools used
+                    tools = entry.get("tools_used", [])
+                    if tools:
+                        tool_html = ""
+                        for t in tools:
+                            badge_class = get_tool_badge_class(t.get("tool", ""))
+                            tool_html += f'<span class="tool-badge {badge_class}">{t.get("icon", "⚙️")} {t.get("label", "Tool")}</span>'
+                        st.markdown(f"**Tools invoked:** {tool_html}", unsafe_allow_html=True)
+
+                    # Sources
+                    sources = entry.get("sources", [])
                     if sources:
-                        st.caption("Sources: " + ", ".join(sources))
+                        st.caption(f"📎 Sources: {' • '.join(sources)}")
+
+            st.markdown("---")
+
+        # Input area
+        st.markdown("### 🎯 Ask the Wealth Co-Pilot")
+
+        # Handle prefilled question from suggestion
+        prefill = st.session_state.pop("prefill_question", "")
+
+        question = st.text_area(
+            "Your question",
+            value=prefill,
+            placeholder="e.g., What is the portfolio drift for client EJ-00001? Is rebalancing needed?",
+            height=100,
+            label_visibility="collapsed",
+        )
+
+        col_btn1, col_btn2, col_btn3 = st.columns([1, 1, 2])
+        with col_btn1:
+            submit = st.button("🚀 Get Insights", type="primary", use_container_width=True)
+        with col_btn2:
+            st.caption(f"Client: **{st.session_state.selected_client}**")
+
+        if submit and question.strip():
+            client_id = st.session_state.selected_client
+
+            # Show processing status with tool indicators
+            with st.status("🤖 Processing your query...", expanded=True) as status:
+                st.write("📡 Connecting to Wealth Co-Pilot Agent...")
+                time.sleep(0.3)
+                st.write(f"👤 Client context: **{client_id}**")
+                st.write("🔄 Agent is analyzing and selecting tools...")
+
+                try:
+                    result = post_copilot_query(question.strip(), client_id)
+
+                    # Show which tools were called
+                    tools_used = result.get("tools_used", [])
+                    if tools_used:
+                        for t in tools_used:
+                            st.write(f"  {t.get('icon', '⚙️')} Called: **{t.get('label', 'Tool')}**")
+
+                    st.write("✅ Response received!")
+                    status.update(label="✅ Analysis complete!", state="complete", expanded=False)
+
+                    # Store in chat history
+                    st.session_state.chat_history.append({
+                        "question": question.strip(),
+                        "client_id": client_id,
+                        "answer": result.get("answer", "No answer received."),
+                        "sources": result.get("sources", []),
+                        "tools_used": tools_used,
+                    })
+                    st.rerun()
+
                 except httpx.HTTPError as exc:
+                    status.update(label="❌ Request failed", state="error")
                     st.error(f"Request failed: {exc}")
+
         elif submit:
-            st.warning("Enter a question first.")
+            st.warning("⚠️ Please enter a question first.")
 
 
 if __name__ == "__main__":

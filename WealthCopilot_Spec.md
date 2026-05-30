@@ -84,8 +84,18 @@ The core **Supervisor Agent** **MUST** be wrapped using the **`mlflow.genai` / `
 
 ### Code Interpreter tool
 
-- Integrate **`system.ai.python_exec`** as a **Unity Catalog tool** accessible by the agent for math operations (e.g. fractional share trading).
+- Primary mode: **Local sandboxed execution** via `exec()` with captured stdout.
+  Runs in the Model Serving container with access to `math` and standard library.
+- Fallback: If available, delegates to **`system.ai.python_exec`** Unity Catalog function.
 - Registration notes: `tools/README.md`
+
+### SQL Query tool (execute_sql)
+
+- A dedicated **execute_sql** tool enables the agent to query Unity Catalog Gold tables
+  directly via the SQL Statement Execution API.
+- Available tables: `gold_ej_portfolio_summary`, `client_risk_profiles`, `portfolio_drift_status`.
+- Uses `DATABRICKS_WAREHOUSE_ID` for serverless SQL execution.
+- Implementation: `tools/python_exec_tool.py` (contains both `python_exec` and `execute_sql`)
 
 ### External MCP server (OMS mock)
 
@@ -104,6 +114,28 @@ The core **Supervisor Agent** **MUST** be wrapped using the **`mlflow.genai` / `
 | UI (future) | React | `apps/web/` |
 
 API routes **must** remain under `/api/*` for Databricks Apps OAuth token passthrough.
+
+### UI Requirements
+
+- The Streamlit UI must provide a **visually appealing** experience with:
+  - Custom CSS styling (gradient headers, card-based layout)
+  - **Suggested questions** sidebar with pre-configured client IDs for quick access
+  - **Client context selector** (dropdown with risk profile info)
+  - **Tool call visibility** — show which agent tools are invoked during processing
+  - **Chat history** — conversational interface with message persistence
+  - **Processing status** — real-time feedback showing agent activity and tool calls
+- The API response includes `tools_used` metadata for UI display.
+
+### API Response Schema
+
+The `/api/v1/copilot/query` endpoint returns:
+```json
+{
+  "answer": "string",
+  "sources": ["string"],
+  "tools_used": [{"icon": "🔍", "label": "Prospectus Search", "tool": "search_prospectus"}]
+}
+```
 
 ---
 

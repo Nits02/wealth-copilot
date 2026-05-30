@@ -32,7 +32,7 @@ from openai import OpenAI
 
 # Tool implementations & schemas
 from tools.mcp_oms.oms_mock import PROPOSE_TRADE_SCHEMA, propose_rebalancing_trade
-from tools.python_exec_tool import PYTHON_EXEC_SCHEMA, python_exec
+from tools.python_exec_tool import EXECUTE_SQL_SCHEMA, PYTHON_EXEC_SCHEMA, execute_sql, python_exec
 from tools.vector_search_retriever import SEARCH_PROSPECTUS_SCHEMA, search_prospectus
 
 logger = logging.getLogger(__name__)
@@ -50,17 +50,22 @@ and propose rebalancing orders.
 You have access to these tools:
 1. **search_prospectus** — Search mutual fund prospectus documents in the \
    governed Vector Search index for risk factors, fees, objectives, and holdings.
-2. **python_exec** — Execute Python code in a secure Unity Catalog sandbox \
-   for precise fractional share math, rebalancing calculations, and analytics.
-3. **propose_rebalancing_trade** — Propose rebalancing trades to the external \
+2. **python_exec** — Execute Python code for precise fractional share math, \
+   rebalancing calculations, and analytics. Code runs locally with math module.
+3. **execute_sql** — Query portfolio data from Unity Catalog Gold tables. \
+   Available tables: gold_ej_portfolio_summary, client_risk_profiles, \
+   portfolio_drift_status. Use fully qualified names: workspace.wealth_copilot_poc.<table>.
+4. **propose_rebalancing_trade** — Propose rebalancing trades to the external \
    Order Management System (OMS) via MCP. Use after calculating required trades.
 
 Guidelines:
 - Always ground answers in data retrieved from tools when available.
+- For portfolio data (drift, allocations, risk profiles), use execute_sql to \
+  query the Gold tables directly.
 - For numeric calculations (shares, percentages, dollar amounts), use python_exec \
   for precision — do not perform mental math.
-- When proposing trades, first calculate exact quantities with python_exec, \
-  then submit via propose_rebalancing_trade.
+- When proposing trades, first get portfolio data with execute_sql, calculate \
+  exact quantities with python_exec, then submit via propose_rebalancing_trade.
 - Cite the source prospectus or fund when referencing prospectus data.
 - Respect the Edward Jones 65/35 (equity/fixed-income) model portfolio target.
 - Flag any portfolio drift exceeding the 5 percentage-point threshold.
@@ -107,6 +112,7 @@ def _build_openai_client() -> OpenAI:
 _TOOL_DISPATCH: dict[str, Any] = {
     "search_prospectus": search_prospectus,
     "python_exec": python_exec,
+    "execute_sql": execute_sql,
     "propose_rebalancing_trade": propose_rebalancing_trade,
 }
 
@@ -114,6 +120,7 @@ _TOOL_DISPATCH: dict[str, Any] = {
 _TOOL_SCHEMAS: list[dict[str, Any]] = [
     SEARCH_PROSPECTUS_SCHEMA,
     PYTHON_EXEC_SCHEMA,
+    EXECUTE_SQL_SCHEMA,
     PROPOSE_TRADE_SCHEMA,
 ]
 

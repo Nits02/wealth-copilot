@@ -76,6 +76,7 @@ class CopilotQueryRequest(BaseModel):
 class CopilotQueryResponse(BaseModel):
     answer: str
     sources: list[str] = Field(default_factory=list)
+    tools_used: list[dict[str, Any]] = Field(default_factory=list, description="Tools invoked during processing")
 
 
 @app.get("/", include_in_schema=False)
@@ -152,11 +153,13 @@ async def copilot_query(body: CopilotQueryRequest, request: Request) -> CopilotQ
 
     # Extract the assistant's answer from the response.
     answer = _extract_answer(data)
+    tools_used = _extract_tools_used(data)
     catalog = os.getenv("UNITY_CATALOG_NAME", "workspace")
     schema = os.getenv("UNITY_SCHEMA_NAME", "wealth_copilot_poc")
     return CopilotQueryResponse(
         answer=answer,
         sources=[f"{catalog}.{schema}", AGENT_ENDPOINT],
+        tools_used=tools_used,
     )
 
 
@@ -185,6 +188,42 @@ def _extract_answer(data: dict) -> str:
             return msg.get("content", str(choices[0]))
 
     return str(data)
+
+
+def _extract_tools_used(data: dict) -> list[dict[str, Any]]:
+    """Extract tool call information from the agent response for UI display."""
+    tools: list[dict[str, Any]] = []
+    tool_names_map = {
+        "search_prospectus": {"icon": "🔍", "label": "Prospectus Search (Vector Search)"},
+        "python_exec": {"icon": "🐍", "label": "Python Execution (Calculations)"},
+        "execute_sql": {"icon": "📊", "label": "SQL Query (Gold Tables)"},
+        "propose_rebalancing_trade": {"icon": "📋", "label": "Trade Proposal (OMS)"},
+    }
+
+    for item in data.get("output", []):
+        if item.get("type") == "function_call_output":
+            call_id = item.get("call_id", "")
+            output_preview = item.get("output", "")[:200]
+            # Try to identify the tool from the output content.
+            tool_info = {"icon": "⚙️", "label": "Tool Call", "call_id": call_id, "output_preview": output_preview}
+
+            # Match by output patterns.
+            if "chunk_text" in output_preview or "fund_name" in output_preview:
+                meta = tool_names_map["search_prospectus"]
+                tool_info.update({"icon": meta["icon"], "label": meta["label"], "tool": "search_prospectus"})
+            elif "columns" in output_preview or "data" in output_preview:
+                meta = tool_names_map["execute_sql"]
+                tool_info.update({"icon": meta["icon"], "label": meta["label"], "tool": "execute_sql"})
+            elif "order_id" in output_preview or "PROPOSED" in output_preview:
+                meta = tool_names_map["propose_rebalancing_trade"]
+                tool_info.update({"icon": meta["icon"], "label": meta["label"], "tool": "propose_rebalancing_trade"})
+            elif "status" in output_preview:
+                meta = tool_names_map["python_exec"]
+                tool_info.update({"icon": meta["icon"], "label": meta["label"], "tool": "python_exec"})
+
+            tools.append(tool_info)
+
+    return tools
 
 
 @app.get("/api/v1/config", tags=["config"])
