@@ -73,19 +73,23 @@ def _build_openai_client() -> OpenAI:
 
     Authentication chain:
       1. DATABRICKS_HOST + DATABRICKS_TOKEN environment variables
-      2. Databricks SDK default auth (CLI profile, managed identity)
+      2. Databricks SDK default auth (service principal in Model Serving)
     """
     host = os.getenv("DATABRICKS_HOST", "")
     token = os.getenv("DATABRICKS_TOKEN", "")
 
     if not host or not token:
-        # Attempt to get host/token from Databricks SDK config.
+        # In Model Serving, the SDK resolves host and auth via service principal.
         try:
             from databricks.sdk import WorkspaceClient
 
             w = WorkspaceClient()
             host = host or w.config.host or ""
-            token = token or w.config.token or ""
+            if not token:
+                # Use authenticate() to get OAuth token for service principal flows.
+                headers = w.config.authenticate()
+                auth_header = headers.get("Authorization", "")
+                token = auth_header.replace("Bearer ", "") if auth_header else ""
         except Exception:
             logger.warning(
                 "Cannot resolve DATABRICKS_HOST — OpenAI client may not "
