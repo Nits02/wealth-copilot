@@ -113,6 +113,9 @@ with mlflow.start_run(run_name="supervisor_agent_deploy") as run:
     model_info = mlflow.pyfunc.log_model(
         artifact_path="supervisor_agent",
         python_model=os.path.join(REPO_ROOT, "agents", "supervisor", "supervisor_agent.py"),
+        code_paths=[
+            os.path.join(REPO_ROOT, "tools"),
+        ],
         input_example=input_example,
         resources=resources,
         pip_requirements=[
