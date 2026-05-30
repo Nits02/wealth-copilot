@@ -315,6 +315,5 @@ class WealthCopilotSupervisorAgent(ResponsesAgent):
 # ---------------------------------------------------------------------------
 # Register agent for ``mlflow models serve`` / bundle deployment.
 # ---------------------------------------------------------------------------
-mlflow.set_experiment("/Shared/wealth_copilot_poc/supervisor_agent")
 agent = WealthCopilotSupervisorAgent()
 set_model(agent)
