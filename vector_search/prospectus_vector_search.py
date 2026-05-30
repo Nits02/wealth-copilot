@@ -285,10 +285,11 @@ class ProspectusVectorSearchProvisioner:
             index = self.workspace.vector_search_indexes.get_index(cfg.index_fqn)
             status = index.status
             detailed = getattr(status, "detailed_state", None) or str(status)
+            ready = getattr(status, "ready", False)
             last_status = {"detailed_state": detailed, "message": getattr(status, "message", None)}
-            logger.info("Index %s status: %s", cfg.index_fqn, detailed)
+            logger.info("Index %s status: %s (ready=%s)", cfg.index_fqn, detailed, ready)
 
-            if detailed and "ONLINE" in str(detailed).upper():
+            if ready or (detailed and "ONLINE" in str(detailed).upper()):
                 return last_status
 
             time.sleep(poll_interval_seconds)
