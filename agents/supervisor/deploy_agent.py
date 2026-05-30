@@ -1,0 +1,210 @@
+# Databricks notebook source
+# MAGIC %md
+# MAGIC # Step 3 — Deploy Supervisor Agent
+# MAGIC
+# MAGIC Logs the WealthCopilot Supervisor Agent as an MLflow model,
+# MAGIC registers it in Unity Catalog, and deploys to a Model Serving endpoint.
+# MAGIC
+# MAGIC **Prerequisites**:
+# MAGIC - Step 1: Medallion pipeline (tables populated)
+# MAGIC - Step 2: Vector Search index ONLINE
+# MAGIC - Databricks-managed LLM endpoint available
+
+# COMMAND ----------
+
+import sys, os
+
+REPO_ROOT = "/Workspace/Repos/nitesh.sharma@live.com/wealth-copilot"
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
+# Fallback for serverless
+_NB_DIR = os.path.dirname(os.path.abspath("__file__"))
+_REPO_GUESS = os.path.abspath(os.path.join(_NB_DIR, "..", ".."))
+if _REPO_GUESS not in sys.path:
+    sys.path.insert(0, _REPO_GUESS)
+
+# COMMAND ----------
+
+dbutils.widgets.text("catalog", "workspace")
+dbutils.widgets.text("schema", "wealth_copilot_poc")
+dbutils.widgets.text("model_name", "wealth_copilot_supervisor_agent")
+dbutils.widgets.text("warehouse_id", "6bbd40e99a6f394c")
+dbutils.widgets.text("endpoint_name", "wealth-copilot-agent")
+
+catalog = dbutils.widgets.get("catalog")
+schema = dbutils.widgets.get("schema")
+model_name = dbutils.widgets.get("model_name")
+warehouse_id = dbutils.widgets.get("warehouse_id")
+endpoint_name = dbutils.widgets.get("endpoint_name")
+
+registered_model_name = f"{catalog}.{schema}.{model_name}"
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## 1. Set environment variables for the agent tools
+
+# COMMAND ----------
+
+os.environ["UNITY_CATALOG_NAME"] = catalog
+os.environ["UNITY_SCHEMA_NAME"] = schema
+os.environ["DATABRICKS_WAREHOUSE_ID"] = warehouse_id
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## 2. Log the agent as an MLflow model
+
+# COMMAND ----------
+
+import mlflow
+
+mlflow.set_registry_uri("databricks-uc")
+experiment_path = f"/Shared/{schema}/supervisor_agent"
+mlflow.set_experiment(experiment_path)
+
+print(f"Experiment: {experiment_path}")
+print(f"Model registry: {registered_model_name}")
+
+# COMMAND ----------
+
+from mlflow.models.resources import DatabricksFunction, DatabricksVectorSearchIndex, DatabricksServingEndpoint
+
+# Declare resources the agent depends on — required for Model Serving permissions.
+resources = [
+    DatabricksVectorSearchIndex(
+        index_name=f"{catalog}.{schema}.prospectus_vector_index",
+    ),
+    DatabricksServingEndpoint(
+        endpoint_name="databricks-meta-llama-3-3-70b-instruct",
+    ),
+    DatabricksFunction(
+        function_name="system.ai.python_exec",
+    ),
+]
+
+# COMMAND ----------
+
+input_example = {
+    "input": [
+        {"role": "user", "content": "What is the drift status for client-001?"}
+    ]
+}
+
+with mlflow.start_run(run_name="supervisor_agent_deploy") as run:
+    model_info = mlflow.pyfunc.log_model(
+        artifact_path="supervisor_agent",
+        python_model=os.path.join(REPO_ROOT, "agents", "supervisor", "supervisor_agent.py"),
+        input_example=input_example,
+        resources=resources,
+        pip_requirements=[
+            "mlflow>=3.1",
+            "openai>=1.0",
+            "databricks-sdk>=0.44.0",
+        ],
+    )
+    print(f"Model logged: {model_info.model_uri}")
+    run_id = run.info.run_id
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## 3. Register the model in Unity Catalog
+
+# COMMAND ----------
+
+from mlflow import MlflowClient
+
+client = MlflowClient()
+
+# Register model version
+mv = client.create_model_version(
+    name=registered_model_name,
+    source=model_info.model_uri,
+    run_id=run_id,
+)
+print(f"Registered model version: {registered_model_name} v{mv.version}")
+
+# Set alias for deployment
+client.set_registered_model_alias(
+    name=registered_model_name,
+    alias="champion",
+    version=mv.version,
+)
+print(f"Alias 'champion' → v{mv.version}")
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## 4. Deploy to Model Serving endpoint
+
+# COMMAND ----------
+
+from databricks.sdk import WorkspaceClient
+from databricks.sdk.service.serving import (
+    EndpointCoreConfigInput,
+    ServedEntityInput,
+)
+
+w = WorkspaceClient()
+
+served_entities = [
+    ServedEntityInput(
+        entity_name=registered_model_name,
+        entity_version=mv.version,
+        workload_size="Small",
+        scale_to_zero_enabled=True,
+        environment_vars={
+            "UNITY_CATALOG_NAME": catalog,
+            "UNITY_SCHEMA_NAME": schema,
+            "DATABRICKS_WAREHOUSE_ID": warehouse_id,
+        },
+    )
+]
+
+# Check if endpoint already exists
+try:
+    existing = w.serving_endpoints.get(endpoint_name)
+    print(f"Endpoint '{endpoint_name}' already exists — updating...")
+    w.serving_endpoints.update_config(
+        name=endpoint_name,
+        served_entities=served_entities,
+    )
+except Exception:
+    print(f"Creating serving endpoint: {endpoint_name}")
+    w.serving_endpoints.create(
+        name=endpoint_name,
+        config=EndpointCoreConfigInput(served_entities=served_entities),
+    )
+
+print(f"Serving endpoint '{endpoint_name}' deployment initiated.")
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## 5. Smoke test — query the agent locally (before endpoint is ready)
+
+# COMMAND ----------
+
+from agents.supervisor.supervisor_agent import WealthCopilotSupervisorAgent
+from mlflow.types.responses import ResponsesAgentRequest
+
+agent = WealthCopilotSupervisorAgent()
+
+test_request = ResponsesAgentRequest(
+    input=[{"role": "user", "content": "What are the risk factors for the Edward Jones Large Cap Index Fund?"}]
+)
+
+try:
+    response = agent.predict(test_request)
+    for item in response.output:
+        if isinstance(item, dict) and item.get("type") == "message":
+            for content in item.get("content", []):
+                if isinstance(content, dict) and content.get("type") == "output_text":
+                    print(content["text"][:500])
+        elif hasattr(item, "content"):
+            for c in item.content:
+                print(getattr(c, "text", str(c))[:500])
+    print("\nAgent smoke test PASSED")
+except Exception as e:
+    print(f"Agent smoke test error (may be expected if LLM endpoint not available): {e}")
