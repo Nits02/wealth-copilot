@@ -168,8 +168,23 @@ class WealthCopilotSupervisorAgent(ResponsesAgent):
         # Convert ResponsesAgent input → OpenAI chat messages.
         messages = self._build_chat_messages(request)
 
-        # Run the tool-calling loop via OpenAI SDK.
-        assistant_message, tool_events = self._run_tool_loop(messages)
+        try:
+            # Run the tool-calling loop via OpenAI SDK.
+            assistant_message, tool_events = self._run_tool_loop(messages)
+        except Exception as exc:
+            logger.exception("Tool loop failed")
+            # Surface the error so we can diagnose in the response.
+            text = f"[Agent error] {type(exc).__name__}: {exc}"
+            yield ResponsesAgentStreamEvent(
+                type="response.output_item.done",
+                item={
+                    "id": f"msg_{uuid.uuid4().hex[:12]}",
+                    "type": "message",
+                    "role": "assistant",
+                    "content": [{"type": "output_text", "text": text}],
+                },
+            )
+            return
 
         # Yield tool-call events first (so the caller sees tool usage).
         for event in tool_events:
