@@ -143,7 +143,6 @@ class WealthCopilotSupervisorAgent(ResponsesAgent):
     # ResponsesAgent interface
     # -----------------------------------------------------------------
 
-    @mlflow.trace(span_type=SpanType.AGENT)
     def predict(self, request: ResponsesAgentRequest) -> ResponsesAgentResponse:
         """Synchronous entrypoint required by Model Serving / Review App."""
         output_items: list[Any] = []
@@ -151,12 +150,18 @@ class WealthCopilotSupervisorAgent(ResponsesAgent):
             if event.type == "response.output_item.done" and event.item is not None:
                 output_items.append(event.item)
 
+        # Include debug info about what was received.
+        debug_info = {
+            "supervisor": "wealth_copilot_poc",
+            "input_type": str(type(request.input).__name__),
+            "input_len": len(request.input) if hasattr(request.input, '__len__') else -1,
+            "input_preview": str(request.input)[:200],
+        }
         return ResponsesAgentResponse(
             output=output_items,
-            custom_outputs={"supervisor": "wealth_copilot_poc"},
+            custom_outputs=debug_info,
         )
 
-    @mlflow.trace(span_type=SpanType.AGENT)
     def predict_stream(
         self,
         request: ResponsesAgentRequest,
@@ -253,13 +258,15 @@ class WealthCopilotSupervisorAgent(ResponsesAgent):
         tool_events: list[ResponsesAgentStreamEvent] = []
 
         for iteration in range(_MAX_TOOL_ITERATIONS):
-            logger.info("Tool loop iteration %d", iteration + 1)
+            logger.info("Tool loop iteration %d, messages: %s", iteration + 1, json.dumps(messages[:2])[:500])
 
             response = self._client.chat.completions.create(
                 model=self.model_endpoint,
                 messages=messages,
                 tools=_TOOL_SCHEMAS,
             )
+
+            logger.info("LLM response: choices=%d finish=%s", len(response.choices), response.choices[0].finish_reason if response.choices else "none")
 
             choice = response.choices[0]
             assistant_msg = choice.message
