@@ -58,9 +58,20 @@ os.environ["DATABRICKS_WAREHOUSE_ID"] = warehouse_id
 # COMMAND ----------
 
 import mlflow
+from databricks.sdk import WorkspaceClient
 
 mlflow.set_registry_uri("databricks-uc")
+
+# Ensure the parent workspace directory exists for the MLflow experiment.
+w = WorkspaceClient()
 experiment_path = f"/Shared/{schema}/supervisor_agent"
+parent_dir = f"/Shared/{schema}"
+try:
+    w.workspace.mkdirs(parent_dir)
+    print(f"Created workspace directory: {parent_dir}")
+except Exception:
+    print(f"Workspace directory already exists: {parent_dir}")
+
 mlflow.set_experiment(experiment_path)
 
 print(f"Experiment: {experiment_path}")
