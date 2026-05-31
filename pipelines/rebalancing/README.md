@@ -1,6 +1,6 @@
 # Portfolio rebalancing — Step 1 (medallion drift pipeline)
 
-PySpark + Databricks SDK module that seeds **Edward Jones**–style dummy portfolios and simulates allocation drift for the agentic rebalancing engine.
+PySpark + Databricks SDK module that seeds investment management firm–style dummy portfolios and simulates allocation drift for the agentic rebalancing engine.
 
 ## Model portfolio
 

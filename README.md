@@ -53,7 +53,7 @@
 
 ## 🌟 Overview
 
-The **Intelligent Wealth Co-Pilot** is a production-grade Databricks POC that empowers financial advisors with governed AI-driven wealth insights. Built on the Edward Jones **65/35 equity/fixed-income** model portfolio framework, it:
+The **Intelligent Wealth Co-Pilot** is a production-grade Databricks POC that empowers financial advisors with governed AI-driven wealth insights. Built on a leading investment management firm's **65/35 equity/fixed-income** model portfolio framework, it:
 
 - 🏗️ **Ingests & transforms** market data and prospectus documents through a medallion (Bronze → Silver → Gold) architecture
 - 🔍 **Indexes** mutual fund prospectuses into Mosaic AI Vector Search for semantic retrieval
@@ -291,22 +291,22 @@ Use these questions in the Streamlit UI or via the API to verify the system is w
 
 | # | Question | Expected Behavior |
 |:-:|----------|-------------------|
-| 1 | *"What are the risk factors for the Edward Jones Large Cap Index Fund?"* | Agent calls `search_prospectus` → retrieves prospectus chunks for EJ-LCAP → synthesizes answer from retrieved text |
-| 2 | *"Tell me about the Edward Jones Core Bond Fund investment objectives"* | Agent searches for bond fund prospectus → returns relevant chunks about EJ-IBOND |
-| 3 | *"Compare the Edward Jones Large Cap Index Fund with the Balanced 65/35 Portfolio Fund"* | Agent makes multiple `search_prospectus` calls → retrieves info on both funds → provides comparison |
+| 1 | *"What are the risk factors for the EJ Large Cap Index Fund?"* | Agent calls `search_prospectus` → retrieves prospectus chunks for EJ-LCAP → synthesizes answer from retrieved text |
+| 2 | *"Tell me about the EJ Core Bond Fund investment objectives"* | Agent searches for bond fund prospectus → returns relevant chunks about EJ-IBOND |
+| 3 | *"Compare the EJ Large Cap Index Fund with the Balanced 65/35 Portfolio Fund"* | Agent makes multiple `search_prospectus` calls → retrieves info on both funds → provides comparison |
 
 **Example API Request:**
 ```bash
 curl -X POST "https://wealth-copilot-api-7474648197140597.aws.databricksapps.com/api/v1/copilot/query" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"question": "What are the risk factors for the Edward Jones Large Cap Index Fund?", "client_id": "EJ-00001"}'
+  -d '{"question": "What are the risk factors for the EJ Large Cap Index Fund?", "client_id": "EJ-00001"}'
 ```
 
 **Example Response:**
 ```json
 {
-  "answer": "The search results from the Edward Jones Large Cap Index Fund prospectus indicate that the fund covers investment objectives, risks, fees, and performance history. To understand the specific risk factors, I recommend reviewing the full prospectus document or consulting with a financial advisor.",
+  "answer": "The search results from the EJ Large Cap Index Fund prospectus indicate that the fund covers investment objectives, risks, fees, and performance history. To understand the specific risk factors, I recommend reviewing the full prospectus document or consulting with a financial advisor.",
   "sources": ["workspace.wealth_copilot_poc", "wealth-copilot-agent"]
 }
 ```
@@ -365,7 +365,7 @@ curl -X POST "https://wealth-copilot-api-7474648197140597.aws.databricksapps.com
 | `EJ-00002` | Aggressive | 80% | EJ-MODEL-6535 |
 | `EJ-00003` | Conservative | 50% | EJ-MODEL-6535 |
 
-> **Note:** All 25 synthetic clients follow the Edward Jones 65/35 model portfolio with a simulated +5pp equity market drift.
+> **Note:** All 25 synthetic clients follow the firm's 65/35 model portfolio with a simulated +5pp equity market drift.
 
 ---
 
@@ -416,13 +416,13 @@ All steps have been successfully deployed to Databricks (serverless-only workspa
 
 ## 🔄 Step 1 — Medallion Pipeline (Portfolio Rebalancing)
 
-**What it does:** Generates synthetic Edward Jones portfolio data, simulates a 5pp equity market drift, and writes governed Delta tables across the Bronze → Silver → Gold medallion architecture.
+**What it does:** Generates synthetic portfolio data for an investment management firm, simulates a 5pp equity market drift, and writes governed Delta tables across the Bronze → Silver → Gold medallion architecture.
 
 ### 📐 Model Portfolio Parameters
 
 | Parameter | Value |
 |-----------|-------|
-| 🏦 Firm | Edward Jones |
+| 🏦 Firm | Investment Management Firm |
 | 📊 Model Portfolio ID | `EJ-MODEL-6535` |
 | 📈 Target Equity | **65%** |
 | 📉 Target Fixed Income | **35%** |
@@ -511,7 +511,7 @@ flowchart LR
 
 ### 📚 Funds Ingested (25 Documents)
 
-The prospectus pipeline ingests **25 Edward Jones mutual fund prospectuses** spanning diverse asset classes:
+The prospectus pipeline ingests **25 mutual fund prospectuses** spanning diverse asset classes:
 
 | Category | Fund Symbols | Count |
 |----------|-------------|:-----:|
@@ -665,7 +665,7 @@ GRANT SELECT ON SCHEMA workspace.wealth_copilot_poc TO `<service-principal-uuid>
 The Supervisor Agent is instructed to:
 - 🎯 Ground answers in data retrieved from tools
 - 🔢 Use `python_exec` for all numeric calculations (no mental math)
-- 📊 Respect the Edward Jones 65/35 model portfolio target
+- 📊 Respect the firm's 65/35 model portfolio target
 - ⚠️ Flag portfolio drift exceeding the 5pp threshold
 - 📄 Cite source prospectus/fund when referencing prospectus data
 - 📋 Calculate exact quantities before proposing trades
@@ -1078,8 +1078,8 @@ The Supervisor Agent orchestrates **four tools** via OpenAI function-calling:
 
 | Category | Tool(s) | Example Query |
 |----------|---------|--------------|
-| Prospectus Search | `search_prospectus` | *"What are the investment objectives of the Edward Jones Core Bond Fund?"* |
-| Prospectus Risk | `search_prospectus` | *"What are the risk factors for the Edward Jones Balanced Growth Fund?"* |
+| Prospectus Search | `search_prospectus` | *"What are the investment objectives of the EJ Core Bond Fund?"* |
+| Prospectus Risk | `search_prospectus` | *"What are the risk factors for the EJ Balanced Growth Fund?"* |
 | Portfolio Drift | `execute_sql` | *"What is the current drift status for client EJ-00001?"* |
 | Client Risk Profile | `execute_sql` | *"Show me the risk profile for client EJ-00002."* |
 | Portfolio Allocation | `execute_sql` | *"What is the current equity allocation for client EJ-00003?"* |
