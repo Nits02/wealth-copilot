@@ -316,11 +316,13 @@ class PortfolioDriftMedallionPipeline:
         summary = self._gold_portfolio_summary(post)
         risk_profiles = self._gold_client_risk_profiles()
         drift_status = self._gold_portfolio_drift_status(post)
+        instruments = self._gold_approved_instrument_catalog()
 
         return {
             "gold_ej_portfolio_summary": summary,
             "client_risk_profiles": risk_profiles,
             "portfolio_drift_status": drift_status,
+            "approved_instrument_catalog": instruments,
         }
 
     def _gold_portfolio_summary(self, post_alloc: DataFrame) -> DataFrame:
@@ -389,6 +391,58 @@ class PortfolioDriftMedallionPipeline:
             (F.col("equity_drift_pp") >= F.lit(cfg.drift_threshold_pct)).alias("is_alert"),
             F.current_timestamp().alias("checked_at"),
         )
+
+    def _gold_approved_instrument_catalog(self) -> DataFrame:
+        """
+        Populate ``approved_instrument_catalog`` — firm-approved instruments
+        with expense ratios and yield data for Wealth Co-Pilot queries.
+        """
+        today = date.today()
+        # fmt: off
+        rows = [
+            ("EJ-LCAP",  "Edward Jones Large Cap Index Fund",               "MUTUAL_FUND", "EQUITY",       "Large Cap",          "Institutional", 0.04, 1.2,  "Moderate",  today, True),
+            ("EJ-IBOND", "Edward Jones Core Bond Fund",                     "MUTUAL_FUND", "FIXED_INCOME", "Core Bond",          "Class A",       0.35, 4.2,  "Low",       today, True),
+            ("EJ-BAL65", "Edward Jones Balanced 65/35 Portfolio Fund",      "MUTUAL_FUND", "BALANCED",     "Balanced",           "Class C",       0.55, 2.5,  "Moderate",  today, True),
+            ("EJ-SMCAP", "Edward Jones Small Cap Growth Fund",              "MUTUAL_FUND", "EQUITY",       "Small Cap",          "Class A",       0.85, 0.5,  "High",      today, True),
+            ("EJ-INTL",  "Edward Jones International Equity Fund",          "MUTUAL_FUND", "EQUITY",       "International",      "Institutional", 0.65, 2.1,  "Moderate",  today, True),
+            ("EJ-EM",    "Edward Jones Emerging Markets Fund",              "MUTUAL_FUND", "EQUITY",       "Emerging Markets",   "Class A",       1.10, 1.8,  "Very High", today, True),
+            ("EJ-HY",    "Edward Jones High Yield Bond Fund",               "MUTUAL_FUND", "FIXED_INCOME", "High Yield",         "Class B",       0.70, 7.5,  "High",      today, True),
+            ("EJ-GOVT",  "Edward Jones Government Bond Fund",               "MUTUAL_FUND", "FIXED_INCOME", "Government",         "Institutional", 0.20, 3.8,  "Low",       today, True),
+            ("EJ-REIT",  "Edward Jones Real Estate Index Fund",             "MUTUAL_FUND", "ALTERNATIVES", "Real Estate",        "Class A",       0.25, 3.9,  "Moderate",  today, True),
+            ("EJ-TECH",  "Edward Jones Technology Sector Fund",             "MUTUAL_FUND", "EQUITY",       "Technology",         "Institutional", 0.45, 0.3,  "High",      today, True),
+            ("EJ-HLTH",  "Edward Jones Healthcare Sector Fund",             "MUTUAL_FUND", "EQUITY",       "Healthcare",         "Class A",       0.60, 0.8,  "High",      today, True),
+            ("EJ-DIVI",  "Edward Jones Dividend Income Fund",               "MUTUAL_FUND", "EQUITY",       "Dividend Income",    "Class C",       0.40, 3.5,  "Moderate",  today, True),
+            ("EJ-MUNI",  "Edward Jones Municipal Bond Fund",                "MUTUAL_FUND", "FIXED_INCOME", "Municipal",          "Class A",       0.30, 3.2,  "Low",       today, True),
+            ("EJ-MIDV",  "Edward Jones Mid Cap Value Fund",                 "MUTUAL_FUND", "EQUITY",       "Mid Cap",            "Institutional", 0.72, 1.5,  "Moderate",  today, True),
+            ("EJ-TSM",   "Edward Jones Total Stock Market Fund",            "MUTUAL_FUND", "EQUITY",       "Total Market",       "Institutional", 0.03, 1.3,  "Moderate",  today, True),
+            ("EJ-TIPS",  "Edward Jones Inflation Protected Securities Fund","MUTUAL_FUND", "FIXED_INCOME", "Inflation Protected","Class A",       0.15, 2.5,  "Low",       today, True),
+            ("EJ-STB",   "Edward Jones Short Term Bond Fund",               "MUTUAL_FUND", "FIXED_INCOME", "Short Term",         "Class A",       0.25, 4.8,  "Low",       today, True),
+            ("EJ-GLOB",  "Edward Jones Global Allocation Fund",             "MUTUAL_FUND", "BALANCED",     "Global Allocation",  "Class C",       0.80, 2.0,  "Moderate",  today, True),
+            ("EJ-ENGY",  "Edward Jones Energy Sector Fund",                 "MUTUAL_FUND", "EQUITY",       "Energy",             "Class A",       0.55, 2.8,  "Very High", today, True),
+            ("EJ-CONS",  "Edward Jones Conservative Income Fund",           "MUTUAL_FUND", "BALANCED",     "Conservative Income","Class A",       0.38, 3.5,  "Low",       today, True),
+            ("EJ-AGGR",  "Edward Jones Aggressive Growth Fund",             "MUTUAL_FUND", "EQUITY",       "Aggressive Growth",  "Institutional", 0.95, 0.2,  "Very High", today, True),
+            ("EJ-SP500", "Edward Jones S&P 500 Index Fund",                 "MUTUAL_FUND", "EQUITY",       "Large Cap Index",    "Institutional", 0.03, 1.4,  "Moderate",  today, True),
+            ("EJ-ESG",   "Edward Jones ESG Sustainability Fund",            "MUTUAL_FUND", "EQUITY",       "ESG",                "Class A",       0.50, 1.0,  "Moderate",  today, True),
+            ("EJ-MM",    "Edward Jones Money Market Fund",                  "MONEY_MARKET","CASH",         "Money Market",       "Institutional", 0.12, 4.8,  "Low",       today, True),
+            ("EJ-TD35",  "Edward Jones Target Date 2035 Fund",              "MUTUAL_FUND", "BALANCED",     "Target Date",        "Class A",       0.48, 1.9,  "Moderate",  today, True),
+        ]
+        # fmt: on
+        return self.spark.createDataFrame(
+            rows,
+            [
+                "instrument_id",
+                "instrument_name",
+                "instrument_type",
+                "asset_class",
+                "sub_category",
+                "share_class",
+                "expense_ratio_pct",
+                "current_yield_pct",
+                "risk_rating",
+                "approved_date",
+                "is_active",
+            ],
+        ).withColumn("updated_at", F.current_timestamp())
 
     # -------------------------------------------------------------------------
     # Utilities

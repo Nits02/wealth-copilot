@@ -1,8 +1,9 @@
 # 🚀 DEMO — Deployment & Demonstration Guide
 
-Step-by-step terminal commands to deploy the Intelligent Wealth Co-Pilot to production on Databricks.
+Step-by-step terminal commands to deploy the **Intelligent Wealth Co-Pilot** to production on Databricks.
 
 > **Prerequisites:** Databricks CLI installed, profile configured, Python 3.11+, `uv` package manager.
+> **Full Reference:** See [README.md](README.md) for architecture details and configuration.
 
 ---
 
@@ -52,7 +53,9 @@ uv run python -m pipelines.rebalancing.run_pipeline \
   --catalog workspace --schema wealth_copilot_poc
 ```
 
-**Tables created:** `bronze_market_data`, `silver_historical_pricing`, `gold_ej_portfolio_summary`, `client_risk_profiles`, `portfolio_drift_status`
+**Tables created:** `bronze_ej_crm_feed`, `bronze_ej_position_feed`, `bronze_ej_market_shock_feed`, `silver_ej_holdings`, `silver_ej_allocation_snapshots`, `gold_ej_portfolio_summary`, `client_risk_profiles`, `portfolio_drift_status`, `approved_instrument_catalog`
+
+**Data volumes:** 25 synthetic clients, 25 approved instruments with expense ratios & yields
 
 ---
 
@@ -60,15 +63,19 @@ uv run python -m pipelines.rebalancing.run_pipeline \
 
 ```bash
 # Step 3a: Ingest and chunk prospectus PDFs (Bronze → Silver)
+# Ingests 25 mutual fund prospectuses spanning equity, bond, balanced, sector, and specialty funds
 uv run python pipelines/bronze/ingest_prospectus_pdfs.py
 uv run python pipelines/silver/chunk_prospectus_documents.py
 
-# Step 3b: Create Vector Search endpoint and sync the index
+# Step 3b: Ingest market data (25 stocks and ETFs)
+uv run python pipelines/bronze/ingest_market_data.py
+
+# Step 3c: Create Vector Search endpoint and sync the index
 uv run python -m vector_search.run_provision --wait-online
 ```
 
 **Endpoint:** `wealth-copilot-vs-endpoint`
-**Index:** `workspace.wealth_copilot_poc.prospectus_vector_index`
+**Index:** `workspace.wealth_copilot_poc.prospectus_vector_index` (25 rows indexed)
 
 ---
 
@@ -245,8 +252,9 @@ uv run python evaluation/evaluate_supervisor_agent.py
 | # | Check | How |
 |---|-------|-----|
 | 1 | Unity Catalog | `databricks schemas list workspace` — verify `wealth_copilot_poc` |
-| 2 | Gold tables | Run `SELECT count(*) FROM workspace.wealth_copilot_poc.gold_ej_portfolio_summary` |
-| 3 | Vector Search | `databricks vector-search endpoints list` — status = `ONLINE` |
+| 2 | Gold tables | Run `SELECT count(*) FROM workspace.wealth_copilot_poc.gold_ej_portfolio_summary` (expect 25 rows) |
+| 3 | Approved instruments | Run `SELECT count(*) FROM workspace.wealth_copilot_poc.approved_instrument_catalog` (expect 25 rows) |
+| 4 | Vector Search | `databricks vector-search endpoints list` — status = `ONLINE` |
 | 4 | Serving endpoint | `databricks serving-endpoints get wealth-copilot-agent` — state = `READY` |
 | 5 | Payload logging | `SELECT count(*) FROM workspace.wealth_copilot_poc.wealth_copilot_gateway_request_response` |
 | 6 | API health | `curl https://wealth-copilot-api-7474648197140597.aws.databricksapps.com/health` |

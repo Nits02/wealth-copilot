@@ -190,12 +190,14 @@ EXECUTE_SQL_SCHEMA: dict[str, Any] = {
         "name": "execute_sql",
         "description": (
             "Execute a read-only SQL query against the Unity Catalog Gold tables "
-            "to retrieve portfolio data, client risk profiles, and drift status. "
+            "to retrieve portfolio data, client risk profiles, drift status, and approved instruments. "
             "Available tables in workspace.wealth_copilot_poc: "
             "gold_ej_portfolio_summary (client_id, portfolio_id, actual_equity_pct, "
             "actual_fixed_income_pct, equity_drift_pp, target_equity_pct, target_fixed_income_pct), "
             "client_risk_profiles (client_id, risk_tolerance, max_equity_pct, model_portfolio_id), "
-            "portfolio_drift_status (client_id, portfolio_id, drift_pct, drift_threshold_pct, is_alert). "
+            "portfolio_drift_status (client_id, portfolio_id, drift_pct, drift_threshold_pct, is_alert), "
+            "approved_instrument_catalog (instrument_id, instrument_name, instrument_type, asset_class, "
+            "sub_category, share_class, expense_ratio_pct, current_yield_pct, risk_rating, is_active). "
             "Only SELECT statements are allowed."
         ),
         "parameters": {

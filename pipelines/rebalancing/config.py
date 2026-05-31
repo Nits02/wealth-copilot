@@ -68,6 +68,7 @@ class PipelineConfig:
             "gold_ej_portfolio_summary",
             "client_risk_profiles",
             "portfolio_drift_status",
+            "approved_instrument_catalog",
         )
     )
 

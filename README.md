@@ -1,6 +1,6 @@
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 <!-- README.md — Intelligent Wealth Co-Pilot                            -->
-<!-- Last updated: 30 May 2026                                          -->
+<!-- Last updated: 31 May 2026                                          -->
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 
 <div align="center">
@@ -346,8 +346,16 @@ curl -X POST "https://wealth-copilot-api-7474648197140597.aws.databricksapps.com
 
 | # | Question | Expected Behavior |
 |:-:|----------|-------------------|
-| 9 | *"Review client EJ-00001's portfolio and suggest if rebalancing is needed based on the prospectus guidelines"* | Agent chains: `python_exec` (get drift) → `search_prospectus` (get fund guidelines) → synthesizes recommendation |
+| 9 | *"Review client EJ-00001's portfolio and suggest if rebalancing is needed based on the prospectus guidelines"* | Agent chains: `execute_sql` (get drift) → `search_prospectus` (get fund guidelines) → synthesizes recommendation |
 | 10 | *"What is the risk tolerance for client EJ-00003 and does their current allocation match?"* | Agent queries `client_risk_profiles` → checks actual allocation → provides analysis |
+
+### 🏛️ Approved Instrument Queries (execute_sql Tool)
+
+| # | Question | Expected Behavior |
+|:-:|----------|-------------------|
+| 11 | *"What are the approved low-risk fixed income funds with yields above 3%?"* | Agent queries `approved_instrument_catalog` → filters by `risk_rating='Low'` and `asset_class='FIXED_INCOME'` and `current_yield_pct > 3` |
+| 12 | *"Show me all approved funds with expense ratios below 0.20%"* | Agent queries `approved_instrument_catalog` → filters by `expense_ratio_pct < 0.20` → returns EJ-TSM, EJ-SP500, EJ-TIPS, EJ-MM |
+| 13 | *"Which approved equity funds have the highest current yield?"* | Agent queries `approved_instrument_catalog WHERE asset_class='EQUITY' ORDER BY current_yield_pct DESC` |
 
 ### 👤 Available Test Clients
 
@@ -368,9 +376,9 @@ All steps have been successfully deployed to Databricks (serverless-only workspa
 | Step | Description | Status | Key Output |
 |:----:|-------------|:------:|------------|
 | **0** | Unity Catalog schema provisioning | ✅ Done | `workspace.wealth_copilot_poc` schema |
-| **1** | Medallion pipeline (portfolio rebalancing) | ✅ Done | 8 Delta tables (Bronze/Silver/Gold) |
-| **2a** | Bronze prospectus ingestion + Silver chunking | ✅ Done | 3 docs ingested, 3 chunks with CDF |
-| **2b** | Vector Search endpoint + Delta Sync index | ✅ Done | Endpoint ONLINE, index ONLINE (3 rows) |
+| **1** | Medallion pipeline (portfolio rebalancing) | ✅ Done | 9 Delta tables (Bronze/Silver/Gold) |
+| **2a** | Bronze prospectus ingestion + Silver chunking | ✅ Done | 25 docs ingested, 25 chunks with CDF |
+| **2b** | Vector Search endpoint + Delta Sync index | ✅ Done | Endpoint ONLINE, index ONLINE (25 rows) |
 | **3** | Agent deployment (MLflow + Model Serving) | ✅ Done | Model registered (v9), endpoint READY |
 | **4** | Databricks Apps (API + UI) | ✅ Done | FastAPI + Streamlit live on `*.databricksapps.com` |
 | **5** | End-to-end wiring & testing | ✅ Done | Agent responds to questions via UI |
@@ -445,6 +453,7 @@ All steps have been successfully deployed to Databricks (serverless-only workspa
 | `gold_ej_portfolio_summary` | Advisor-ready dashboard view | `client_id`, `portfolio_id`, `actual_equity_pct`, `actual_fixed_income_pct`, `equity_drift_pp`, `simulated_market_drift_pp`, `as_of_timestamp` |
 | `client_risk_profiles` | Client risk governance table | `client_id`, `risk_tolerance` (Conservative/Moderate/Aggressive), `max_equity_pct`, `model_portfolio_id` |
 | `portfolio_drift_status` | Drift alert flags for Lakeflow | `client_id`, `portfolio_id`, `drift_pct`, `drift_threshold_pct`, `is_alert`, `checked_at` |
+| `approved_instrument_catalog` | Firm-approved instruments with fees & yields | `instrument_id`, `instrument_name`, `instrument_type`, `asset_class`, `sub_category`, `expense_ratio_pct`, `current_yield_pct`, `risk_rating`, `is_active` |
 
 **Code files involved:**
 
@@ -458,6 +467,7 @@ All steps have been successfully deployed to Databricks (serverless-only workspa
 | [pipelines/rebalancing/ddl/medallion_tables.sql](pipelines/rebalancing/ddl/medallion_tables.sql) | 📝 Reference DDL for all Bronze/Silver/Gold tables |
 | [pipelines/gold/ddl_client_risk_profiles.sql](pipelines/gold/ddl_client_risk_profiles.sql) | 📝 Gold DDL for client risk profiles |
 | [pipelines/gold/ddl_portfolio_drift_status.sql](pipelines/gold/ddl_portfolio_drift_status.sql) | 📝 Gold DDL for portfolio drift status |
+| [pipelines/gold/ddl_approved_instrument_catalog.sql](pipelines/gold/ddl_approved_instrument_catalog.sql) | 📝 Gold DDL for approved instrument catalog |
 | [pipelines/gold/scan_portfolio_drift.sql](pipelines/gold/scan_portfolio_drift.sql) | 🔄 Lakeflow SQL task — MERGE to flag drift alerts |
 
 ### 📊 Pipeline Flow
@@ -479,6 +489,7 @@ flowchart LR
         G1[Portfolio Summary]
         G2[Risk Profiles]
         G3[Drift Status]
+        G4[Approved Instruments]
     end
 
     B1 & B2 --> S1
@@ -498,13 +509,20 @@ flowchart LR
 
 **What it does:** Ingests mutual fund prospectus documents into Bronze, then chunks and enriches them in Silver with metadata for Vector Search indexing.
 
-### 📚 Documents Ingested
+### 📚 Funds Ingested (25 Documents)
 
-| Document ID | Fund Symbol | Fund Name | Share Class |
-|-------------|-------------|-----------|-------------|
-| `doc-ej-lcap-001` | `EJ-LCAP` | Edward Jones Large Cap Index Fund | Institutional |
-| `doc-ej-ibond-001` | `EJ-IBOND` | Edward Jones Core Bond Fund | Class A |
-| `doc-ej-bal65-001` | `EJ-BAL65` | Edward Jones Balanced 65/35 Portfolio Fund | Class C |
+The prospectus pipeline ingests **25 Edward Jones mutual fund prospectuses** spanning diverse asset classes:
+
+| Category | Fund Symbols | Count |
+|----------|-------------|:-----:|
+| Large/Mid/Small Cap Equity | `EJ-LCAP`, `EJ-SMCAP`, `EJ-MIDV`, `EJ-TSM`, `EJ-SP500` | 5 |
+| Sector Funds | `EJ-TECH`, `EJ-HLTH`, `EJ-ENGY` | 3 |
+| Fixed Income | `EJ-IBOND`, `EJ-HY`, `EJ-GOVT`, `EJ-MUNI`, `EJ-STB`, `EJ-TIPS` | 6 |
+| Balanced & Allocation | `EJ-BAL65`, `EJ-GLOB`, `EJ-CONS`, `EJ-TD35` | 4 |
+| International & EM | `EJ-INTL`, `EJ-EM` | 2 |
+| Specialty | `EJ-DIVI`, `EJ-REIT`, `EJ-ESG`, `EJ-AGGR`, `EJ-MM` | 5 |
+
+Each fund has **unique prospectus text** covering investment objectives, risk factors, expense ratios, yields, and performance history.
 
 ### Tables Created
 
@@ -519,8 +537,8 @@ flowchart LR
 
 | File | Purpose |
 |------|---------|
-| [pipelines/bronze/ingest_prospectus_pdfs.py](pipelines/bronze/ingest_prospectus_pdfs.py) | 📥 Notebook: stores raw prospectus docs with explicit `StructType` schema |
-| [pipelines/silver/chunk_prospectus_documents.py](pipelines/silver/chunk_prospectus_documents.py) | ✂️ Notebook: chunks text (512 chars), joins fund metadata, enables CDF |
+| [pipelines/bronze/ingest_prospectus_pdfs.py](pipelines/bronze/ingest_prospectus_pdfs.py) | 📥 Notebook: stores 25 raw prospectus docs with explicit `StructType` schema |
+| [pipelines/silver/chunk_prospectus_documents.py](pipelines/silver/chunk_prospectus_documents.py) | ✂️ Notebook: chunks text (512 chars), joins 25 fund metadata entries with unique prospectus text, enables CDF |
 | [pipelines/silver/ddl_silver_prospectus_chunks.sql](pipelines/silver/ddl_silver_prospectus_chunks.sql) | 📝 Reference DDL for Silver prospectus chunks |
 | [pipelines/bronze/ingest_market_data.py](pipelines/bronze/ingest_market_data.py) | 📥 Notebook: raw market data JSON ingestion |
 | [pipelines/silver/clean_historical_pricing.py](pipelines/silver/clean_historical_pricing.py) | 🧹 Notebook: clean market data → typed pricing history |
@@ -542,7 +560,7 @@ flowchart LR
 | 📝 Embedding Column | `chunk_text` |
 | 🧠 Embedding Model | `databricks-gte-large-en` |
 | 🔄 Sync Mode | `TRIGGERED` |
-| ✅ Status | **ONLINE** (3 rows indexed) |
+| ✅ Status | **ONLINE** (25 rows indexed) |
 
 ### 📋 Metadata Columns Synced
 
@@ -666,7 +684,7 @@ The Supervisor Agent is instructed to:
 
 Complete inventory of all Delta tables in `workspace.wealth_copilot_poc`:
 
-### Summary (10 Tables)
+### Summary (11 Tables)
 
 | # | Layer | Table Name | Source |
 |:-:|:-----:|------------|--------|
@@ -680,6 +698,7 @@ Complete inventory of all Delta tables in `workspace.wealth_copilot_poc`:
 | 8 | 🥇 Gold | `gold_ej_portfolio_summary` | Step 1 — Medallion Pipeline |
 | 9 | 🥇 Gold | `client_risk_profiles` | Step 1 — Medallion Pipeline |
 | 10 | 🥇 Gold | `portfolio_drift_status` | Step 1 — Medallion Pipeline |
+| 11 | 🥇 Gold | `approved_instrument_catalog` | Step 1 — Medallion Pipeline |
 
 ### Detailed Column Schemas
 
@@ -835,6 +854,26 @@ Complete inventory of all Delta tables in `workspace.wealth_copilot_poc`:
 
 </details>
 
+<details>
+<summary>🥇 <b>approved_instrument_catalog</b> — Firm-approved instruments</summary>
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `instrument_id` | STRING | Unique instrument ID (e.g. `EJ-LCAP`) |
+| `instrument_name` | STRING | Full display name |
+| `instrument_type` | STRING | `MUTUAL_FUND` / `ETF` / `MONEY_MARKET` |
+| `asset_class` | STRING | `EQUITY` / `FIXED_INCOME` / `BALANCED` / `ALTERNATIVES` / `CASH` |
+| `sub_category` | STRING | E.g. `Large Cap`, `High Yield`, `Municipal` |
+| `share_class` | STRING | `Institutional` / `Class A` / `Class B` / `Class C` |
+| `expense_ratio_pct` | DOUBLE | Annual gross expense ratio (%) |
+| `current_yield_pct` | DOUBLE | Current yield or distribution rate (%) |
+| `risk_rating` | STRING | `Low` / `Moderate` / `High` / `Very High` |
+| `approved_date` | DATE | Investment committee approval date |
+| `is_active` | BOOLEAN | Whether currently approved |
+| `updated_at` | TIMESTAMP | Last update time |
+
+</details>
+
 ---
 
 ## 🔍 Vector Search Index
@@ -848,7 +887,7 @@ Complete inventory of all Delta tables in `workspace.wealth_copilot_poc`:
 | **Primary Key** | `chunk_id` |
 | **Embedding Column** | `chunk_text` |
 | **Sync Mode** | `TRIGGERED` |
-| **Rows Indexed** | 3 |
+| **Rows Indexed** | 25 |
 | **Status** | ✅ ONLINE |
 
 ---
@@ -911,6 +950,7 @@ The Supervisor Agent orchestrates **four tools** via OpenAI function-calling:
 - `workspace.wealth_copilot_poc.gold_ej_portfolio_summary` — Portfolio allocations & drift
 - `workspace.wealth_copilot_poc.client_risk_profiles` — Risk tolerance & limits
 - `workspace.wealth_copilot_poc.portfolio_drift_status` — Drift alerts
+- `workspace.wealth_copilot_poc.approved_instrument_catalog` — Firm-approved instruments, expense ratios & yields
 
 ### 3. 🐍 `python_exec` — Local Code Execution
 
@@ -1096,6 +1136,7 @@ wealth-copilot/
 │   │   ├── chunk_prospectus_documents.py ← Prospectus chunking + CDF
 │   │   └── ddl_silver_prospectus_chunks.sql
 │   ├── gold/
+│   │   ├── ddl_approved_instrument_catalog.sql ← Approved instruments DDL
 │   │   ├── ddl_client_risk_profiles.sql  ← Risk profiles DDL
 │   │   ├── ddl_portfolio_drift_status.sql← Drift status DDL
 │   │   └── scan_portfolio_drift.sql      ← Lakeflow drift scan SQL
