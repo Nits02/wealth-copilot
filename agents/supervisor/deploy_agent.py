@@ -12,6 +12,11 @@
 
 # COMMAND ----------
 
+# MAGIC %pip install mlflow>=3.1 openai>=1.0 databricks-sdk>=0.44.0 langgraph databricks-vectorsearch -q
+# MAGIC dbutils.library.restartPython()
+
+# COMMAND ----------
+
 import sys, os
 
 REPO_ROOT = "/Workspace/Repos/nitesh.sharma@live.com/wealth-copilot"
