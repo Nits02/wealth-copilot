@@ -170,6 +170,45 @@ st.markdown("""
         background: #f5f5f5;
         border-left: 4px solid #7b1fa2;
     }
+
+    /* Flow pipeline styling */
+    .flow-container {
+        background: #f8f9fa;
+        border: 1px solid #e0e0e0;
+        border-radius: 10px;
+        padding: 1rem;
+        margin: 0.8rem 0;
+    }
+    .flow-step {
+        display: inline-block;
+        padding: 0.3rem 0.7rem;
+        border-radius: 6px;
+        font-size: 0.78rem;
+        font-weight: 500;
+        margin: 0.15rem;
+    }
+    .flow-arrow {
+        display: inline-block;
+        color: #9e9e9e;
+        font-size: 0.85rem;
+        margin: 0 0.1rem;
+    }
+    .flow-bronze { background: #fff3e0; color: #e65100; border: 1px solid #ffcc80; }
+    .flow-silver { background: #f3e5f5; color: #6a1b9a; border: 1px solid #ce93d8; }
+    .flow-gold { background: #fff8e1; color: #f57f17; border: 1px solid #ffe082; }
+    .flow-vs { background: #e8eaf6; color: #283593; border: 1px solid #9fa8da; }
+    .flow-rag { background: #e3f2fd; color: #1565c0; border: 1px solid #90caf9; }
+    .flow-agent { background: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7; }
+    .flow-llm { background: #fce4ec; color: #c62828; border: 1px solid #ef9a9a; }
+
+    /* Formula card */
+    .formula-card {
+        background: linear-gradient(135deg, #e8eaf6 0%, #f3e5f5 100%);
+        border: 1px solid #c5cae9;
+        border-radius: 10px;
+        padding: 1rem;
+        margin-top: 0.5rem;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -224,6 +263,81 @@ def get_tool_badge_class(tool_name: str) -> str:
     return mapping.get(tool_name, "tool-badge-python")
 
 
+def _build_flow_html(tools: list[dict]) -> str:
+    """Build an end-to-end data flow visualization based on tools invoked."""
+    if not tools:
+        return ""
+
+    tool_names = {t.get("tool", "") for t in tools}
+
+    # Always starts with the user query → Supervisor Agent
+    steps = ['<span class="flow-step flow-agent">👤 User Query</span>']
+    steps.append('<span class="flow-arrow">→</span>')
+    steps.append('<span class="flow-step flow-agent">🧠 Supervisor Agent</span>')
+
+    # Build tool-specific sub-flows
+    sub_flows: list[str] = []
+
+    if "search_prospectus" in tool_names:
+        sub_flows.append(
+            '<span class="flow-step flow-bronze">📥 Bronze (Prospectus PDFs)</span>'
+            '<span class="flow-arrow">→</span>'
+            '<span class="flow-step flow-silver">⚗️ Silver (Chunked Text)</span>'
+            '<span class="flow-arrow">→</span>'
+            '<span class="flow-step flow-vs">📐 Vector Search Index</span>'
+            '<span class="flow-arrow">→</span>'
+            '<span class="flow-step flow-rag">🔍 VS Retriever (RAG)</span>'
+            '<span class="flow-arrow">→</span>'
+            '<span class="flow-step flow-llm">🤖 LLM (Llama 3.3 70B)</span>'
+        )
+
+    if "execute_sql" in tool_names:
+        sub_flows.append(
+            '<span class="flow-step flow-bronze">📥 Bronze (Raw JSON)</span>'
+            '<span class="flow-arrow">→</span>'
+            '<span class="flow-step flow-silver">⚗️ Silver (Cleaned)</span>'
+            '<span class="flow-arrow">→</span>'
+            '<span class="flow-step flow-gold">🥇 Gold Tables (UC)</span>'
+            '<span class="flow-arrow">→</span>'
+            '<span class="flow-step flow-rag">📊 SQL Warehouse</span>'
+            '<span class="flow-arrow">→</span>'
+            '<span class="flow-step flow-llm">🤖 LLM (Llama 3.3 70B)</span>'
+        )
+
+    if "python_exec" in tool_names:
+        sub_flows.append(
+            '<span class="flow-step flow-vs">🐍 Python Sandbox</span>'
+            '<span class="flow-arrow">→</span>'
+            '<span class="flow-step flow-llm">🤖 LLM (Llama 3.3 70B)</span>'
+        )
+
+    if "propose_rebalancing_trade" in tool_names:
+        sub_flows.append(
+            '<span class="flow-step flow-gold">🥇 Gold Tables</span>'
+            '<span class="flow-arrow">→</span>'
+            '<span class="flow-step flow-vs">📋 OMS (Mock)</span>'
+            '<span class="flow-arrow">→</span>'
+            '<span class="flow-step flow-llm">🤖 LLM (Llama 3.3 70B)</span>'
+        )
+
+    # If no recognized tool, show generic flow
+    if not sub_flows:
+        sub_flows.append(
+            '<span class="flow-step flow-llm">🤖 LLM (Llama 3.3 70B)</span>'
+        )
+
+    html = '<div class="flow-container"><b>📋 End-to-End Data Flow:</b><br>'
+    for i, sf in enumerate(sub_flows):
+        flow_line = (
+            '<span class="flow-step flow-agent">🧠 Supervisor</span>'
+            '<span class="flow-arrow">→</span>'
+            + sf
+        )
+        html += f'<div style="margin: 0.4rem 0 0 0.5rem;">{flow_line}</div>'
+    html += '</div>'
+    return html
+
+
 # ---------------------------------------------------------------------------
 # Session state initialization
 # ---------------------------------------------------------------------------
@@ -263,13 +377,19 @@ def main() -> None:
 
         st.markdown("---")
 
-        # Client selector
+        # Client selector — all 25 clients
         st.markdown("### 👤 Client Context")
-        client_options = {
-            "EJ-00001": "EJ-00001 — Moderate Risk",
-            "EJ-00002": "EJ-00002 — Aggressive Risk",
-            "EJ-00003": "EJ-00003 — Conservative Risk",
+        _RISK_CYCLE = ["Conservative", "Moderate", "Aggressive"]
+        _RISK_META = {
+            "Conservative": ("50%", "🟢"),
+            "Moderate": ("65%", "🟡"),
+            "Aggressive": ("80%", "🔴"),
         }
+        client_options = {}
+        for _i in range(1, 26):
+            _cid = f"EJ-{_i:05d}"
+            _risk = _RISK_CYCLE[_i % 3]
+            client_options[_cid] = f"{_cid} — {_risk}"
         selected = st.selectbox(
             "Select Client",
             options=list(client_options.keys()),
@@ -280,13 +400,10 @@ def main() -> None:
         st.session_state.selected_client = selected
 
         # Client info card
-        risk_info = {
-            "EJ-00001": ("Moderate", "65%", "🟡"),
-            "EJ-00002": ("Aggressive", "80%", "🔴"),
-            "EJ-00003": ("Conservative", "50%", "🟢"),
-        }
-        risk, max_eq, emoji = risk_info.get(selected, ("Unknown", "N/A", "⚪"))
-        st.info(f"{emoji} **Risk Tolerance:** {risk}\n\n📊 **Max Equity:** {max_eq}\n\n🎯 **Model:** EJ 65/35")
+        _sel_idx = int(selected.split("-")[1])
+        risk = _RISK_CYCLE[_sel_idx % 3]
+        max_eq, emoji = _RISK_META[risk]
+        st.info(f"{emoji} **Risk Tolerance:** {risk}\n\n📊 **Max Equity:** {max_eq}\n\n🎯 **Model:** 65/35 Balanced")
 
         st.markdown("---")
 
@@ -298,6 +415,22 @@ def main() -> None:
         - 🐍 **Python Exec** — Calculations
         - 📋 **Trade Proposal** — OMS Integration
         """)
+
+        st.markdown("---")
+
+        # Drift Formula Explanation
+        st.markdown("### 📐 Drift Formula")
+        st.markdown("""
+        <div class="formula-card">
+        <b>Portfolio Drift %</b> measures how far a client's
+        actual allocation has moved from the target model.<br><br>
+        <code>drift_pct = |actual_equity% − target_equity%|</code><br><br>
+        <b>Example:</b> If target is 65% equity and actual
+        is 68.3%, then drift = <b>3.3%</b>.<br><br>
+        <b>Alert Rule:</b> drift_pct ≥ <code>threshold</code>
+        (default <b>5%</b>) triggers a rebalancing alert.
+        </div>
+        """, unsafe_allow_html=True)
 
         st.markdown("---")
         if st.button("🗑️ Clear Chat History", use_container_width=True):
@@ -343,6 +476,11 @@ def main() -> None:
                             tool_html += f'<span class="tool-badge {badge_class}">{t.get("icon", "⚙️")} {t.get("label", "Tool")}</span>'
                         st.markdown(f"**Tools invoked:** {tool_html}", unsafe_allow_html=True)
 
+                    # End-to-end flow visualization
+                    flow_html = _build_flow_html(tools)
+                    if flow_html:
+                        st.markdown(flow_html, unsafe_allow_html=True)
+
                     # Sources
                     sources = entry.get("sources", [])
                     if sources:
@@ -354,7 +492,7 @@ def main() -> None:
         st.markdown("### 🎯 Ask the Wealth Co-Pilot")
 
         # Handle prefilled question from suggestion
-        prefill = st.session_state.pop("prefill_question", "")
+        prefill = st.session_state.get("prefill_question", "")
 
         question = st.text_area(
             "Your question",
@@ -362,6 +500,7 @@ def main() -> None:
             placeholder="e.g., What is the portfolio drift for client EJ-00001? Is rebalancing needed?",
             height=100,
             label_visibility="collapsed",
+            key="question_input",
         )
 
         col_btn1, col_btn2, col_btn3 = st.columns([1, 1, 2])
@@ -370,7 +509,13 @@ def main() -> None:
         with col_btn2:
             st.caption(f"Client: **{st.session_state.selected_client}**")
 
-        if submit and question.strip():
+        # Use the prefill value if user hasn't typed anything new
+        effective_question = question.strip() if question.strip() else prefill.strip()
+        # Clear the prefill after we've captured the effective question
+        if "prefill_question" in st.session_state and submit:
+            del st.session_state["prefill_question"]
+
+        if submit and effective_question:
             client_id = st.session_state.selected_client
 
             # Show processing status with tool indicators
@@ -381,7 +526,7 @@ def main() -> None:
                 st.write("🔄 Agent is analyzing and selecting tools...")
 
                 try:
-                    result = post_copilot_query(question.strip(), client_id)
+                    result = post_copilot_query(effective_question, client_id)
 
                     # Show which tools were called
                     tools_used = result.get("tools_used", [])
@@ -394,7 +539,7 @@ def main() -> None:
 
                     # Store in chat history
                     st.session_state.chat_history.append({
-                        "question": question.strip(),
+                        "question": effective_question,
                         "client_id": client_id,
                         "answer": result.get("answer", "No answer received."),
                         "sources": result.get("sources", []),
