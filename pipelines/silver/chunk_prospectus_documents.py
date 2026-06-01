@@ -220,18 +220,26 @@ _prospectus_text = {
 
 bronze_df = spark.table(bronze).join(fund_meta, "document_id", "left")
 
-# Map fund-specific prospectus text via a UDF
-import json
-_text_broadcast = spark.sparkContext.broadcast(_prospectus_text)
+# Build a lookup DataFrame for fund-specific prospectus text (serverless-compatible)
+_text_rows = [(sym, text) for sym, text in _prospectus_text.items()]
+_text_schema = T.StructType([
+    T.StructField("_lookup_symbol", T.StringType()),
+    T.StructField("_prospectus_body", T.StringType()),
+])
+_text_df = spark.createDataFrame(_text_rows, _text_schema)
 
-@F.udf(T.StringType())
-def _get_prospectus_text(fund_symbol):
-    texts = _text_broadcast.value
-    if fund_symbol and fund_symbol in texts:
-        return texts[fund_symbol]
-    return f"Prospectus text for {fund_symbol}. Investment objectives, risks, fees, and performance history apply."
-
-bronze_df = bronze_df.withColumn("full_text", _get_prospectus_text(F.col("fund_symbol")))
+bronze_df = (
+    bronze_df
+    .join(_text_df, bronze_df["fund_symbol"] == _text_df["_lookup_symbol"], "left")
+    .withColumn(
+        "full_text",
+        F.coalesce(
+            F.col("_prospectus_body"),
+            F.concat(F.lit("Prospectus text for "), F.col("fund_symbol"), F.lit(". Investment objectives, risks, fees, and performance history apply.")),
+        ),
+    )
+    .drop("_lookup_symbol", "_prospectus_body")
+)
 
 chunked = (
     bronze_df.withColumn("chunk_id", F.expr("uuid()"))
