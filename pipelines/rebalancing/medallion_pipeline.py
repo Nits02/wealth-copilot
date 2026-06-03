@@ -1,5 +1,5 @@
 """
-PySpark medallion pipeline — Edward Jones dummy portfolios + 5% allocation drift.
+PySpark medallion pipeline — Edward Jones dummy portfolios + per-client allocation drift.
 
 Layers
 ------
@@ -210,11 +210,33 @@ class PortfolioDriftMedallionPipeline:
         }
 
     def _silver_holdings(self, positions: DataFrame) -> DataFrame:
-        """Apply market shock to equity market values; recompute post-drift weights."""
-        cfg = self.config
-        post_eq_pct = cfg.target_equity_pct + cfg.simulated_equity_drift_pp
+        """Apply per-client market drift to equity values; recompute post-drift weights.
 
-        # PRE_DRIFT rows stay as-is; POST_DRIFT applies equity appreciation
+        Each client receives a deterministic drift factor so that ~12 of 25 clients
+        exceed the 5 pp threshold — producing realistic alert/non-alert test cases.
+        Total AUM per client is held constant; only the equity/FI split changes.
+        """
+        cfg = self.config
+
+        # --- Per-client drift variation ---
+        # Factor × base drift (5pp) → actual drift per client.
+        # Factors > 1.0 produce drifts above threshold; < 1.0 stay below.
+        _DRIFT_FACTORS = [
+            0.33, 1.40, 0.50, 1.20, 0.80,   # EJ-00001..EJ-00005
+            1.60, 0.40, 1.00, 0.60, 1.50,   # EJ-00006..EJ-00010
+            0.20, 1.30, 0.70, 1.10, 0.90,   # EJ-00011..EJ-00015
+            1.70, 0.35, 0.95, 1.45, 0.55,   # EJ-00016..EJ-00020
+            1.25, 0.65, 1.55, 0.45, 1.35,   # EJ-00021..EJ-00025
+        ]
+        drift_rows = []
+        for i in range(1, cfg.num_clients + 1):
+            client_id = f"EJ-{i:05d}"
+            factor = _DRIFT_FACTORS[(i - 1) % len(_DRIFT_FACTORS)]
+            drift_pp = round(cfg.simulated_equity_drift_pp * factor, 2)
+            drift_rows.append((client_id, float(drift_pp)))
+        drift_df = self.spark.createDataFrame(drift_rows, ["client_id", "client_drift_pp"])
+
+        # PRE_DRIFT rows stay as-is
         pre = positions.filter(F.col("snapshot_phase") == "PRE_DRIFT")
 
         total_pre = pre.groupBy("client_id", "portfolio_id").agg(
@@ -230,16 +252,25 @@ class PortfolioDriftMedallionPipeline:
             .withColumn("snapshot_phase", F.lit("PRE_DRIFT"))
         )
 
-        # POST_DRIFT: scale equity leg so portfolio equity weight → 70% (65% + 5pp)
+        # POST_DRIFT: redistribute within constant total AUM using per-client drift.
+        # Equity → target + drift;  Fixed income → target − drift.
         post = (
-            pre_labeled.withColumn(
+            pre_labeled.join(drift_df, "client_id")
+            .withColumn(
                 "market_value_usd",
                 F.when(
                     F.col("asset_class") == ASSET_EQUITY,
-                    F.col("total_aum") * (post_eq_pct / 100.0),
-                ).otherwise(F.col("total_aum") * (cfg.target_fixed_income_pct / 100.0)),
+                    F.col("total_aum")
+                    * (F.lit(cfg.target_equity_pct) + F.col("client_drift_pp"))
+                    / F.lit(100.0),
+                ).otherwise(
+                    F.col("total_aum")
+                    * (F.lit(cfg.target_fixed_income_pct) - F.col("client_drift_pp"))
+                    / F.lit(100.0),
+                ),
             )
             .withColumn("snapshot_phase", F.lit("POST_DRIFT"))
+            .drop("client_drift_pp")
         )
 
         post_totals = post.groupBy("client_id", "portfolio_id").agg(
@@ -337,7 +368,7 @@ class PortfolioDriftMedallionPipeline:
             F.col("equity_pct").alias("actual_equity_pct"),
             F.col("fixed_income_pct").alias("actual_fixed_income_pct"),
             "equity_drift_pp",
-            F.lit(self.config.simulated_equity_drift_pp).alias("simulated_market_drift_pp"),
+            F.col("equity_drift_pp").alias("simulated_market_drift_pp"),
             F.current_timestamp().alias("as_of_timestamp"),
         )
 

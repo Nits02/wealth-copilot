@@ -2,9 +2,10 @@
 # MAGIC %md
 # MAGIC # WC-02: Data Pipeline — Portfolio Drift Medallion Pipeline
 # MAGIC
-# MAGIC Generates dummy **Edward Jones** client portfolios (target **65/35** equity/fixed income),
-# MAGIC simulates **5 percentage-point** equity allocation drift (~70/30), and writes
-# MAGIC **Bronze → Silver → Gold** Delta tables in Unity Catalog schema `wealth_copilot_poc`.
+# MAGIC Generates 25 dummy client portfolios (target **65/35** equity/fixed income),
+# MAGIC simulates **per-client equity drift** (ranging ~1–8.5 pp) so that ~12 clients
+# MAGIC exceed the **5 pp** alert threshold, and writes **Bronze → Silver → Gold** Delta
+# MAGIC tables in Unity Catalog schema `wealth_copilot_poc`.
 # MAGIC
 # MAGIC **Prerequisites**
 # MAGIC - Unity Catalog schema exists (`infrastructure/provision_unity_catalog_and_ai_governance.py`)
