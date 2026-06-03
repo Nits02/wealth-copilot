@@ -118,10 +118,15 @@ async def copilot_query(body: CopilotQueryRequest, request: Request) -> CopilotQ
     if not host or not token:
         raise HTTPException(status_code=500, detail="Databricks credentials not configured")
 
-    # Build the prompt — include client_id context when provided.
+    # Build the prompt — include client_id as optional context.
     prompt = body.question
     if body.client_id:
-        prompt = f"[Client ID: {body.client_id}] {prompt}"
+        prompt = (
+            f"{prompt}\n\n"
+            f"[Advisor context: selected client is {body.client_id}. "
+            f"Use this only if the question requires client-specific portfolio data. "
+            f"For fund-level or general questions, ignore the client context.]"
+        )
 
     # Call the agent serving endpoint using the Responses API format.
     url = f"{host}/serving-endpoints/{AGENT_ENDPOINT}/invocations"

@@ -171,33 +171,84 @@ st.markdown("""
         border-left: 4px solid #7b1fa2;
     }
 
-    /* Flow pipeline styling */
-    .flow-container {
+    /* Sequence diagram styling */
+    .seq-diagram {
         background: #f8f9fa;
         border: 1px solid #e0e0e0;
         border-radius: 10px;
-        padding: 1rem;
+        padding: 1rem 1.2rem;
         margin: 0.8rem 0;
+        font-family: 'Segoe UI', system-ui, sans-serif;
     }
-    .flow-step {
-        display: inline-block;
-        padding: 0.3rem 0.7rem;
+    .seq-title {
+        font-weight: 600;
+        font-size: 0.9rem;
+        margin-bottom: 0.7rem;
+        color: #333;
+    }
+    .seq-participants {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 0.3rem;
+    }
+    .seq-participant {
+        text-align: center;
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 0.3rem 0.5rem;
         border-radius: 6px;
+        min-width: 70px;
+        border: 2px solid;
+    }
+    .seq-p-user { background: #e3f2fd; color: #1565c0; border-color: #90caf9; }
+    .seq-p-agent { background: #e8f5e9; color: #2e7d32; border-color: #a5d6a7; }
+    .seq-p-tool { background: #fff3e0; color: #e65100; border-color: #ffcc80; }
+    .seq-p-data { background: #f3e5f5; color: #6a1b9a; border-color: #ce93d8; }
+    .seq-p-llm { background: #fce4ec; color: #c62828; border-color: #ef9a9a; }
+    .seq-step {
+        display: flex;
+        align-items: center;
+        margin: 0.35rem 0;
         font-size: 0.78rem;
-        font-weight: 500;
-        margin: 0.15rem;
     }
-    .flow-arrow {
-        display: inline-block;
-        color: #9e9e9e;
-        font-size: 0.85rem;
-        margin: 0 0.1rem;
+    .seq-num {
+        min-width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #1976d2;
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.65rem;
+        font-weight: 700;
+        margin-right: 0.5rem;
+        flex-shrink: 0;
     }
-    .flow-bronze { background: #fff3e0; color: #e65100; border: 1px solid #ffcc80; }
-    .flow-silver { background: #f3e5f5; color: #6a1b9a; border: 1px solid #ce93d8; }
-    .flow-gold { background: #fff8e1; color: #f57f17; border: 1px solid #ffe082; }
-    .flow-vs { background: #e8eaf6; color: #283593; border: 1px solid #9fa8da; }
-    .flow-rag { background: #e3f2fd; color: #1565c0; border: 1px solid #90caf9; }
+    .seq-arrow {
+        flex-grow: 1;
+        height: 1px;
+        background: repeating-linear-gradient(90deg, #9e9e9e 0, #9e9e9e 4px, transparent 4px, transparent 8px);
+        margin: 0 0.4rem;
+        position: relative;
+    }
+    .seq-arrow::after {
+        content: '▶';
+        position: absolute;
+        right: -6px;
+        top: -7px;
+        color: #616161;
+        font-size: 0.6rem;
+    }
+    .seq-msg {
+        font-size: 0.72rem;
+        color: #424242;
+        padding: 0.15rem 0.4rem;
+        background: #ffffff;
+        border-radius: 4px;
+        border: 1px solid #e0e0e0;
+        white-space: nowrap;
+    }
     .flow-agent { background: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7; }
     .flow-llm { background: #fce4ec; color: #c62828; border: 1px solid #ef9a9a; }
 
@@ -264,76 +315,107 @@ def get_tool_badge_class(tool_name: str) -> str:
 
 
 def _build_flow_html(tools: list[dict]) -> str:
-    """Build an end-to-end data flow visualization based on tools invoked."""
+    """Build a vertical sequence diagram based on tools invoked."""
     if not tools:
         return ""
 
     tool_names = {t.get("tool", "") for t in tools}
 
-    # Always starts with the user query → Supervisor Agent
-    steps = ['<span class="flow-step flow-agent">👤 User Query</span>']
-    steps.append('<span class="flow-arrow">→</span>')
-    steps.append('<span class="flow-step flow-agent">🧠 Supervisor Agent</span>')
+    def _step(num: int, msg: str) -> str:
+        return (
+            f'<div class="seq-step">'
+            f'<span class="seq-num">{num}</span>'
+            f'<span class="seq-msg">{msg}</span>'
+            f'</div>'
+        )
 
-    # Build tool-specific sub-flows
-    sub_flows: list[str] = []
+    # Build tool-specific sequence steps
+    sequences: list[str] = []
 
     if "search_prospectus" in tool_names:
-        sub_flows.append(
-            '<span class="flow-step flow-bronze">📥 Bronze (Prospectus PDFs)</span>'
-            '<span class="flow-arrow">→</span>'
-            '<span class="flow-step flow-silver">⚗️ Silver (Chunked Text)</span>'
-            '<span class="flow-arrow">→</span>'
-            '<span class="flow-step flow-vs">📐 Vector Search Index</span>'
-            '<span class="flow-arrow">→</span>'
-            '<span class="flow-step flow-rag">🔍 VS Retriever (RAG)</span>'
-            '<span class="flow-arrow">→</span>'
-            '<span class="flow-step flow-llm">🤖 LLM (Llama 3.3 70B)</span>'
+        steps = [
+            _step(1, "👤 User → 🧠 Supervisor Agent: question about fund/prospectus"),
+            _step(2, "🧠 Supervisor → 🔍 search_prospectus(): invoke Vector Search tool"),
+            _step(3, "🔍 VS Retriever → 📐 Vector Search Index: similarity search on Silver chunks"),
+            _step(4, "📐 VS Index → 🔍 VS Retriever: return top-k matching prospectus chunks"),
+            _step(5, "🔍 VS Retriever → 🧠 Supervisor: RAG context (chunked text)"),
+            _step(6, "🧠 Supervisor → 🤖 LLM (Llama 3.3 70B): synthesize answer from chunks"),
+            _step(7, "🤖 LLM → 🧠 Supervisor → 👤 User: governed response"),
+        ]
+        participants = (
+            '<span class="seq-participant seq-p-user">👤 User</span>'
+            '<span class="seq-participant seq-p-agent">🧠 Supervisor</span>'
+            '<span class="seq-participant seq-p-tool">🔍 VS Retriever</span>'
+            '<span class="seq-participant seq-p-data">📐 VS Index</span>'
+            '<span class="seq-participant seq-p-llm">🤖 LLM</span>'
         )
+        sequences.append((participants, steps))
 
     if "execute_sql" in tool_names:
-        sub_flows.append(
-            '<span class="flow-step flow-bronze">📥 Bronze (Raw JSON)</span>'
-            '<span class="flow-arrow">→</span>'
-            '<span class="flow-step flow-silver">⚗️ Silver (Cleaned)</span>'
-            '<span class="flow-arrow">→</span>'
-            '<span class="flow-step flow-gold">🥇 Gold Tables (UC)</span>'
-            '<span class="flow-arrow">→</span>'
-            '<span class="flow-step flow-rag">📊 SQL Warehouse</span>'
-            '<span class="flow-arrow">→</span>'
-            '<span class="flow-step flow-llm">🤖 LLM (Llama 3.3 70B)</span>'
+        steps = [
+            _step(1, "👤 User → 🧠 Supervisor Agent: question about client/portfolio data"),
+            _step(2, "🧠 Supervisor → 📊 execute_sql(): generate & run SQL query"),
+            _step(3, "📊 SQL Tool → 🥇 Gold Tables (UC): query via Serverless SQL Warehouse"),
+            _step(4, "🥇 Gold Tables → 📊 SQL Tool: return result rows"),
+            _step(5, "📊 SQL Tool → 🧠 Supervisor: structured query results"),
+            _step(6, "🧠 Supervisor → 🤖 LLM (Llama 3.3 70B): interpret results"),
+            _step(7, "🤖 LLM → 🧠 Supervisor → 👤 User: governed response"),
+        ]
+        participants = (
+            '<span class="seq-participant seq-p-user">👤 User</span>'
+            '<span class="seq-participant seq-p-agent">🧠 Supervisor</span>'
+            '<span class="seq-participant seq-p-tool">📊 SQL Tool</span>'
+            '<span class="seq-participant seq-p-data">🥇 Gold Tables</span>'
+            '<span class="seq-participant seq-p-llm">🤖 LLM</span>'
         )
+        sequences.append((participants, steps))
 
     if "python_exec" in tool_names:
-        sub_flows.append(
-            '<span class="flow-step flow-vs">🐍 Python Sandbox</span>'
-            '<span class="flow-arrow">→</span>'
-            '<span class="flow-step flow-llm">🤖 LLM (Llama 3.3 70B)</span>'
+        steps = [
+            _step(1, "👤 User → 🧠 Supervisor Agent: calculation request"),
+            _step(2, "🧠 Supervisor → 🐍 python_exec(): generate & execute code"),
+            _step(3, "🐍 Python Sandbox → 🧠 Supervisor: execution results"),
+            _step(4, "🧠 Supervisor → 🤖 LLM (Llama 3.3 70B): interpret results"),
+            _step(5, "🤖 LLM → 🧠 Supervisor → 👤 User: governed response"),
+        ]
+        participants = (
+            '<span class="seq-participant seq-p-user">👤 User</span>'
+            '<span class="seq-participant seq-p-agent">🧠 Supervisor</span>'
+            '<span class="seq-participant seq-p-tool">🐍 Python</span>'
+            '<span class="seq-participant seq-p-llm">🤖 LLM</span>'
         )
+        sequences.append((participants, steps))
 
     if "propose_rebalancing_trade" in tool_names:
-        sub_flows.append(
-            '<span class="flow-step flow-gold">🥇 Gold Tables</span>'
-            '<span class="flow-arrow">→</span>'
-            '<span class="flow-step flow-vs">📋 OMS (Mock)</span>'
-            '<span class="flow-arrow">→</span>'
-            '<span class="flow-step flow-llm">🤖 LLM (Llama 3.3 70B)</span>'
+        steps = [
+            _step(1, "👤 User → 🧠 Supervisor Agent: rebalancing request"),
+            _step(2, "🧠 Supervisor → 📋 propose_trade(): build trade order"),
+            _step(3, "📋 Trade Tool → 📦 OMS (Mock): submit proposed order"),
+            _step(4, "📦 OMS → 📋 Trade Tool: order confirmation (PROPOSED)"),
+            _step(5, "📋 Trade Tool → 🧠 Supervisor: trade details"),
+            _step(6, "🧠 Supervisor → 🤖 LLM (Llama 3.3 70B): format response"),
+            _step(7, "🤖 LLM → 🧠 Supervisor → 👤 User: governed response"),
+        ]
+        participants = (
+            '<span class="seq-participant seq-p-user">👤 User</span>'
+            '<span class="seq-participant seq-p-agent">🧠 Supervisor</span>'
+            '<span class="seq-participant seq-p-tool">📋 Trade</span>'
+            '<span class="seq-participant seq-p-data">📦 OMS</span>'
+            '<span class="seq-participant seq-p-llm">🤖 LLM</span>'
         )
+        sequences.append((participants, steps))
 
-    # If no recognized tool, show generic flow
-    if not sub_flows:
-        sub_flows.append(
-            '<span class="flow-step flow-llm">🤖 LLM (Llama 3.3 70B)</span>'
-        )
+    if not sequences:
+        return ""
 
-    html = '<div class="flow-container"><b>📋 End-to-End Data Flow:</b><br>'
-    for i, sf in enumerate(sub_flows):
-        flow_line = (
-            '<span class="flow-step flow-agent">🧠 Supervisor</span>'
-            '<span class="flow-arrow">→</span>'
-            + sf
-        )
-        html += f'<div style="margin: 0.4rem 0 0 0.5rem;">{flow_line}</div>'
+    html = '<div class="seq-diagram"><div class="seq-title">📋 Sequence Diagram — End-to-End Flow</div>'
+    for participants, steps in sequences:
+        html += f'<div class="seq-participants">{participants}</div>'
+        html += '<div style="border-top: 1px solid #e0e0e0; margin: 0.4rem 0;"></div>'
+        for s in steps:
+            html += s
+        if len(sequences) > 1:
+            html += '<div style="border-top: 1px dashed #bdbdbd; margin: 0.5rem 0;"></div>'
     html += '</div>'
     return html
 
