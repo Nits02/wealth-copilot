@@ -1,13 +1,14 @@
-# Lakeflow Job — scan portfolio_drift_status every hour (WealthCopilot_Spec.md §6)
-# Not legacy Airflow. Deploy via: databricks bundle deploy -t dev
+# WC-06: Monitoring — Portfolio Drift Scan
+# Recurring job that scans Gold drift table for threshold breaches.
+# Deploy via: databricks bundle deploy -t dev
 
 resources:
   jobs:
-    wealth_copilot_portfolio_drift_scan:
-      name: "[${bundle.target}] Wealth Co-Pilot — Portfolio Drift Scan"
+    wc_06_portfolio_drift_scan:
+      name: "[${bundle.target}] WC-06: Monitoring — Portfolio Drift Scan"
       description: >
         Hourly scan of gold.portfolio_drift_status for drift alerts.
-        Triggers an alert if any portfolio drift exceeds the 5% threshold.
+        Triggers an alert if any portfolio drift exceeds the 5 pp threshold.
         Feeds downstream agent / notification workflows.
       schedule:
         quartz_cron_expression: "0 0 * * * ?"

@@ -1,0 +1,65 @@
+# WC-03: Data Pipeline — Prospectus & Market Data Ingest + Chunking
+# Ingests prospectus PDFs and market data (Bronze), chunks and cleans (Silver).
+# Deploy via: databricks bundle deploy -t dev
+
+resources:
+  jobs:
+    wc_03_data_ingest:
+      name: "[${bundle.target}] WC-03: Data Pipeline — Prospectus & Market Data Ingest"
+      description: >
+        Multi-task job: (1) ingest prospectus PDFs to Bronze,
+        (2) ingest market data JSON to Bronze, (3) chunk prospectus
+        documents to Silver, (4) clean historical pricing to Silver.
+      tags:
+        project: wealth-copilot
+        layer: data
+        sequence: "03"
+      email_notifications:
+        on_failure:
+          - nitesh.sharma@live.com
+      tasks:
+        - task_key: ingest_prospectus_pdfs
+          notebook_task:
+            notebook_path: /Repos/nitesh.sharma@live.com/wealth-copilot/pipelines/bronze/ingest_prospectus_pdfs
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+            source: WORKSPACE
+          environment_key: default
+
+        - task_key: ingest_market_data
+          notebook_task:
+            notebook_path: /Repos/nitesh.sharma@live.com/wealth-copilot/pipelines/bronze/ingest_market_data
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+            source: WORKSPACE
+          environment_key: default
+
+        - task_key: chunk_prospectus_documents
+          depends_on:
+            - task_key: ingest_prospectus_pdfs
+          notebook_task:
+            notebook_path: /Repos/nitesh.sharma@live.com/wealth-copilot/pipelines/silver/chunk_prospectus_documents
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+              chunk_size: "512"
+            source: WORKSPACE
+          environment_key: default
+
+        - task_key: clean_historical_pricing
+          depends_on:
+            - task_key: ingest_market_data
+          notebook_task:
+            notebook_path: /Repos/nitesh.sharma@live.com/wealth-copilot/pipelines/silver/clean_historical_pricing
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+            source: WORKSPACE
+          environment_key: default
+
+      environments:
+        - environment_key: default
+          spec:
+            client: "1"

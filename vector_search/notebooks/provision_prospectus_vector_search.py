@@ -1,6 +1,6 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # Step 2 — Mosaic AI Vector Search (mutual fund prospectuses)
+# MAGIC # WC-04: AI Pipeline — Mosaic AI Vector Search (Prospectuses)
 # MAGIC
 # MAGIC Creates:
 # MAGIC 1. Vector Search **endpoint** (`wealth-copilot-vs-endpoint`)

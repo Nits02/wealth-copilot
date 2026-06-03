@@ -1,13 +1,13 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # Step 3 — Deploy Supervisor Agent
+# MAGIC # WC-05: AI Pipeline — Deploy Supervisor Agent
 # MAGIC
 # MAGIC Logs the WealthCopilot Supervisor Agent as an MLflow model,
 # MAGIC registers it in Unity Catalog, and deploys to a Model Serving endpoint.
 # MAGIC
 # MAGIC **Prerequisites**:
-# MAGIC - Step 1: Medallion pipeline (tables populated)
-# MAGIC - Step 2: Vector Search index ONLINE
+# MAGIC - WC-02: Medallion pipeline (tables populated)
+# MAGIC - WC-04: Vector Search index ONLINE
 # MAGIC - Databricks-managed LLM endpoint available
 
 # COMMAND ----------

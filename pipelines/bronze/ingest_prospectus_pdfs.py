@@ -1,6 +1,6 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # Bronze — Unstructured prospectus PDFs
+# MAGIC # WC-03a: Bronze — Unstructured Prospectus PDFs
 # MAGIC WealthCopilot_Spec.md §3: raw PDFs before Silver chunking.
 
 # COMMAND ----------

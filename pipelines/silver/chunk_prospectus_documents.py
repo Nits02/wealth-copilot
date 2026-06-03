@@ -1,6 +1,6 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # Silver — Chunked mutual fund prospectus text
+# MAGIC # WC-03c: Silver — Chunked Mutual Fund Prospectus Text
 # MAGIC
 # MAGIC Output table ``silver_prospectus_chunks`` syncs to Mosaic AI Vector Search
 # MAGIC index ``prospectus_vector_index`` (Step 2: ``vector_search/run_provision``).

@@ -1,0 +1,36 @@
+# WC-04: AI Pipeline — Vector Search Provisioning
+# Creates VS endpoint, Delta Sync index on silver_prospectus_chunks.
+# Deploy via: databricks bundle deploy -t dev
+
+resources:
+  jobs:
+    wc_04_vector_search:
+      name: "[${bundle.target}] WC-04: AI Pipeline — Vector Search Provisioning"
+      description: >
+        Creates Mosaic AI Vector Search endpoint and Delta Sync index
+        on silver_prospectus_chunks using databricks-gte-large-en embeddings.
+        Must run after WC-03 (prospectus chunks must exist in Silver).
+      tags:
+        project: wealth-copilot
+        layer: ai
+        sequence: "04"
+      email_notifications:
+        on_failure:
+          - nitesh.sharma@live.com
+      tasks:
+        - task_key: provision_vector_search
+          notebook_task:
+            notebook_path: /Repos/nitesh.sharma@live.com/wealth-copilot/vector_search/notebooks/provision_prospectus_vector_search
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+              endpoint_name: wealth-copilot-vs-endpoint
+              embedding_model: databricks-gte-large-en
+              warehouse_id: ${var.sql_warehouse_id}
+              sync_mode: TRIGGERED
+            source: WORKSPACE
+          environment_key: default
+      environments:
+        - environment_key: default
+          spec:
+            client: "1"

@@ -1,0 +1,33 @@
+# WC-05: AI Pipeline — Agent Deployment
+# Logs MLflow model, registers in UC, deploys serving endpoint.
+# Deploy via: databricks bundle deploy -t dev
+
+resources:
+  jobs:
+    wc_05_deploy_agent:
+      name: "[${bundle.target}] WC-05: AI Pipeline — Agent Deployment"
+      description: >
+        Logs the WealthCopilot Supervisor Agent as an MLflow 3 ResponsesAgent,
+        registers it in Unity Catalog (workspace.wealth_copilot_poc),
+        and creates/updates the Model Serving endpoint (wealth-copilot-agent).
+        Must run after WC-04 (Vector Search index must be ONLINE).
+      tags:
+        project: wealth-copilot
+        layer: ai
+        sequence: "05"
+      email_notifications:
+        on_failure:
+          - nitesh.sharma@live.com
+      tasks:
+        - task_key: deploy_agent
+          notebook_task:
+            notebook_path: /Repos/nitesh.sharma@live.com/wealth-copilot/agents/supervisor/deploy_agent
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+            source: WORKSPACE
+          environment_key: default
+      environments:
+        - environment_key: default
+          spec:
+            client: "1"

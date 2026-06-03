@@ -1,6 +1,6 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # Step 1 — Edward Jones portfolio drift medallion pipeline
+# MAGIC # WC-02: Data Pipeline — Portfolio Drift Medallion Pipeline
 # MAGIC
 # MAGIC Generates dummy **Edward Jones** client portfolios (target **65/35** equity/fixed income),
 # MAGIC simulates **5 percentage-point** equity allocation drift (~70/30), and writes

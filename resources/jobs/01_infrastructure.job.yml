@@ -1,0 +1,31 @@
+# WC-01: Infrastructure — UC Catalog & Schema Provisioning
+# One-time setup: creates Unity Catalog schema and AI governance policies.
+# Deploy via: databricks bundle deploy -t dev
+
+resources:
+  jobs:
+    wc_01_infrastructure:
+      name: "[${bundle.target}] WC-01: Infrastructure — UC Catalog & Schema"
+      description: >
+        One-time provisioning of Unity Catalog schema (wealth_copilot_poc)
+        and AI Gateway spend governance policies.
+      tags:
+        project: wealth-copilot
+        layer: infrastructure
+        sequence: "01"
+      email_notifications:
+        on_failure:
+          - nitesh.sharma@live.com
+      tasks:
+        - task_key: provision_uc_schema
+          notebook_task:
+            notebook_path: /Repos/nitesh.sharma@live.com/wealth-copilot/infrastructure/provision_unity_catalog_and_ai_governance
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+            source: WORKSPACE
+          environment_key: default
+      environments:
+        - environment_key: default
+          spec:
+            client: "1"

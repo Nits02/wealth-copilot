@@ -1,6 +1,6 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # Bronze — Raw market data ingest
+# MAGIC # WC-03b: Bronze — Raw Market Data Ingest
 # MAGIC WealthCopilot_Spec.md §3: raw JSON dumps of market data.
 
 # COMMAND ----------

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-CLI entrypoint — Edward Jones portfolio drift medallion pipeline (Step 1).
+CLI entrypoint — WC-02: Portfolio drift medallion pipeline.
 
 Prerequisites
 -------------

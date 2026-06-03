@@ -1,6 +1,6 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # Silver — Cleaned historical pricing
+# MAGIC # WC-03d: Silver — Cleaned Historical Pricing
 # MAGIC Reads bronze JSON market data; writes typed pricing history.
 
 # COMMAND ----------

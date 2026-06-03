@@ -1,0 +1,34 @@
+# WC-02: Data Pipeline — Medallion (Bronze → Silver → Gold)
+# Generates client portfolios, simulates drift, writes medallion tables.
+# Deploy via: databricks bundle deploy -t dev
+
+resources:
+  jobs:
+    wc_02_medallion_pipeline:
+      name: "[${bundle.target}] WC-02: Data Pipeline — Medallion (Bronze→Silver→Gold)"
+      description: >
+        Portfolio drift medallion pipeline: generates 25 client portfolios
+        with target 65/35 equity/fixed-income allocation, simulates drift,
+        and writes Bronze → Silver → Gold Delta tables in Unity Catalog.
+      tags:
+        project: wealth-copilot
+        layer: data
+        sequence: "02"
+      email_notifications:
+        on_failure:
+          - nitesh.sharma@live.com
+      tasks:
+        - task_key: run_medallion_pipeline
+          notebook_task:
+            notebook_path: /Repos/nitesh.sharma@live.com/wealth-copilot/pipelines/rebalancing/notebooks/run_portfolio_drift_pipeline
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+              num_clients: "25"
+              drift_pp: "5.0"
+            source: WORKSPACE
+          environment_key: default
+      environments:
+        - environment_key: default
+          spec:
+            client: "1"
