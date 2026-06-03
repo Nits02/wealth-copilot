@@ -267,12 +267,14 @@ uv run python evaluation/evaluate_supervisor_agent.py
 ## Quick Reference — Cost Management
 
 ```bash
+export DATABRICKS_CONFIG_PROFILE="nitesh.sharma@live.com"
+
 # STOP all resources (save costs when not in use)
-databricks serving-endpoints delete wealth-copilot-agent
+databricks serving-endpoints delete wealth-copilot-agent --profile "$DATABRICKS_CONFIG_PROFILE"
 curl -s -X DELETE "https://dbc-e2a69527-11c2.cloud.databricks.com/api/2.0/vector-search/endpoints/wealth-copilot-vs-endpoint" \
-  -H "Authorization: Bearer $(databricks auth token --host https://dbc-e2a69527-11c2.cloud.databricks.com | python3 -c 'import sys,json; print(json.load(sys.stdin)[\"access_token\"])')"
-databricks apps stop wealth-copilot-api
-databricks apps stop wealth-copilot-ui
+  -H "Authorization: Bearer $(databricks auth token --host https://dbc-e2a69527-11c2.cloud.databricks.com --profile "$DATABRICKS_CONFIG_PROFILE" | python3 -c 'import sys,json; print(json.load(sys.stdin)[\"access_token\"])')"
+databricks apps stop wealth-copilot-api --profile "$DATABRICKS_CONFIG_PROFILE"
+databricks apps stop wealth-copilot-ui --profile "$DATABRICKS_CONFIG_PROFILE"
 
 # RESTART — see README.md § "Cost Optimization — Stop & Restart Resources"
 ```
