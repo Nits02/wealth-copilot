@@ -1,3 +1,16 @@
+# Databricks notebook source
+# MAGIC %md
+# MAGIC # WC-01: Infrastructure — Unity Catalog & AI Gateway Provisioning
+# MAGIC
+# MAGIC Creates the `wealth_copilot_poc` schema and configures AI Gateway spend governance.
+
+# COMMAND ----------
+
+# MAGIC %pip install databricks-sdk>=0.44.0 -q
+# MAGIC dbutils.library.restartPython()
+
+# COMMAND ----------
+
 #!/usr/bin/env python3
 """
 Provision Unity Catalog assets and Unity AI Gateway spend governance for the
@@ -428,5 +441,69 @@ def main() -> int:
     return 0
 
 
-if __name__ == "__main__":
+# COMMAND ----------
+# Notebook entry point — detect Databricks environment via dbutils, not __name__
+# (in Databricks notebooks __name__ == "__main__", so argparse guard is unreliable).
+
+def _in_databricks() -> bool:
+    """Return True when dbutils is available (running inside Databricks)."""
+    try:
+        _db = globals().get("dbutils") or __builtins__.__dict__.get("dbutils")  # type: ignore[union-attr]
+        return _db is not None
+    except Exception:
+        return False
+
+
+if _in_databricks():
+    # ── Databricks notebook task path ──────────────────────────────────────
+    _dbutils = globals().get("dbutils") or __builtins__.__dict__.get("dbutils")  # type: ignore[union-attr]
+
+    try:
+        _catalog = _dbutils.widgets.get("catalog")
+    except Exception:
+        _catalog = _env("UNITY_CATALOG_NAME", "main") or "main"
+    try:
+        _schema = _dbutils.widgets.get("schema")
+    except Exception:
+        _schema = SCHEMA_NAME
+
+    _workspace = get_workspace_client()
+    _account = get_account_client()
+
+    _workspace_id: int | None = None
+    try:
+        _me = _workspace.current_user.me()
+        _ws_override = _env("DATABRICKS_WORKSPACE_ID")
+        _workspace_id = int(_ws_override) if _ws_override else getattr(_me, "active_workspace_id", None)
+    except Exception:
+        pass
+
+    logger.info("Notebook run — catalog: %s | schema: %s", _catalog, _schema)
+
+    ensure_schema(_workspace, catalog_name=_catalog, schema_name=_schema, dry_run=False)
+
+    # Budget policy is account-level and optional — skip gracefully if no account ID.
+    try:
+        _budget_id = create_unity_ai_gateway_spend_service_policy(
+            _account,
+            workspace_id=_workspace_id,
+            dry_run=False,
+        )
+    except Exception as _e:
+        logger.warning("Budget policy skipped (account API unavailable): %s", _e)
+        _budget_id = None
+
+    import json as _json
+    _summary = {
+        "catalog": _catalog,
+        "schema": _schema,
+        "budget_id": _budget_id,
+        "per_user_threshold_usd": PER_USER_SPEND_THRESHOLD_USD,
+        "budget_tag": f"{BUDGET_TAG_KEY}={BUDGET_TAG_VALUE}",
+    }
+    logger.info("Provisioning complete: %s", _json.dumps(_summary, indent=2))
+    print("Infrastructure provisioning complete.", _summary)
+
+elif __name__ == "__main__":
+    # ── Local CLI path ──────────────────────────────────────────────────────
     sys.exit(main())

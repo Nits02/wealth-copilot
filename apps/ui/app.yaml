@@ -15,7 +15,7 @@ env:
   - name: STREAMLIT_GATHER_USAGE_STATS
     value: "false"
   - name: DATABRICKS_WAREHOUSE_ID
-    value: "6bbd40e99a6f394c"
+    value: "4e6d9aa33e2d3195"
   - name: UNITY_CATALOG_NAME
     value: "workspace"
   # URL of the deployed FastAPI Databricks App.

@@ -17,11 +17,11 @@ resources:
         sequence: "05"
       email_notifications:
         on_failure:
-          - nitesh.sharma@live.com
+          - sharmaniteshchand@gmail.com
       tasks:
         - task_key: deploy_agent
           notebook_task:
-            notebook_path: /Repos/nitesh.sharma@live.com/wealth-copilot/agents/supervisor/deploy_agent
+            notebook_path: ${workspace.file_path}/agents/supervisor/deploy_agent
             base_parameters:
               catalog: ${var.catalog}
               schema: ${var.schema}

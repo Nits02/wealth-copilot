@@ -28,7 +28,7 @@ dbutils.widgets.text("drift_pp", "5.0", "Simulated equity drift (percentage poin
 import sys, os
 
 # Adjust repo mount path for your workspace (Repos / Workspace files).
-REPO_ROOT = "/Workspace/Repos/nitesh.sharma@live.com/wealth-copilot"
+REPO_ROOT = "/Workspace/Users/sharmaniteshchand@gmail.com/wealth-copilot"
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 # Fallback: try CWD-based discovery for serverless environments.

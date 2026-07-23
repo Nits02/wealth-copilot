@@ -16,11 +16,11 @@ resources:
         sequence: "03"
       email_notifications:
         on_failure:
-          - nitesh.sharma@live.com
+          - sharmaniteshchand@gmail.com
       tasks:
         - task_key: ingest_prospectus_pdfs
           notebook_task:
-            notebook_path: /Repos/nitesh.sharma@live.com/wealth-copilot/pipelines/bronze/ingest_prospectus_pdfs
+            notebook_path: ${workspace.file_path}/pipelines/bronze/ingest_prospectus_pdfs
             base_parameters:
               catalog: ${var.catalog}
               schema: ${var.schema}
@@ -29,7 +29,7 @@ resources:
 
         - task_key: ingest_market_data
           notebook_task:
-            notebook_path: /Repos/nitesh.sharma@live.com/wealth-copilot/pipelines/bronze/ingest_market_data
+            notebook_path: ${workspace.file_path}/pipelines/bronze/ingest_market_data
             base_parameters:
               catalog: ${var.catalog}
               schema: ${var.schema}
@@ -40,7 +40,7 @@ resources:
           depends_on:
             - task_key: ingest_prospectus_pdfs
           notebook_task:
-            notebook_path: /Repos/nitesh.sharma@live.com/wealth-copilot/pipelines/silver/chunk_prospectus_documents
+            notebook_path: ${workspace.file_path}/pipelines/silver/chunk_prospectus_documents
             base_parameters:
               catalog: ${var.catalog}
               schema: ${var.schema}
@@ -52,7 +52,7 @@ resources:
           depends_on:
             - task_key: ingest_market_data
           notebook_task:
-            notebook_path: /Repos/nitesh.sharma@live.com/wealth-copilot/pipelines/silver/clean_historical_pricing
+            notebook_path: ${workspace.file_path}/pipelines/silver/clean_historical_pricing
             base_parameters:
               catalog: ${var.catalog}
               schema: ${var.schema}

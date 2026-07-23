@@ -15,7 +15,7 @@ git clone https://github.com/Nits02/wealth-copilot.git
 cd wealth-copilot
 
 # Set Databricks CLI profile (used by all commands below)
-export DATABRICKS_CONFIG_PROFILE="nitesh.sharma@live.com"
+export DATABRICKS_CONFIG_PROFILE="default"
 
 # Install dependencies
 uv sync --extra agent --extra eval
@@ -208,20 +208,20 @@ databricks apps deploy wealth-copilot-ui
 ## 8. Deploy Lakeflow Job (Hourly Drift Scan)
 
 The drift scan job is included in the Asset Bundle and deployed automatically in Step 4.
+In the migrated workspace, WC-06 runs as a notebook task:
+- `pipelines/gold/notebooks/scan_portfolio_drift.py`
+- Uses `catalog` and `schema` base parameters from bundle variables.
 
 ```bash
-# Verify the job was created
-databricks jobs list --name "Wealth Co-Pilot" --output json | python3 -m json.tool
-
 # Trigger a manual run to test
-databricks jobs run-now <JOB_ID>
+databricks bundle run -t dev wc_06_portfolio_drift_scan
 ```
 
 **Schedule:** Every hour (`0 0 * * * ?`)
 **What it does:**
 1. Scans `portfolio_drift_status` Gold table
-2. Flags clients with drift exceeding the 5% threshold
-3. Returns alerting rows with `excess_drift_pct`
+2. Flags clients with drift exceeding the 5% threshold (`is_alert = true`)
+3. Emits a breach summary in notebook output
 
 ---
 

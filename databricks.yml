@@ -14,7 +14,7 @@ variables:
     default: wealth_copilot_poc
   sql_warehouse_id:
     description: SQL warehouse for Lakeflow Job SQL tasks
-    default: 6bbd40e99a6f394c
+    default: 4e6d9aa33e2d3195
 
 sync:
   include:
@@ -28,7 +28,7 @@ targets:
     mode: development
     default: true
     workspace:
-      profile: nitesh.sharma@live.com
+      profile: default
 
 include:
   - resources/jobs/*.yml

@@ -15,11 +15,11 @@ resources:
         sequence: "01"
       email_notifications:
         on_failure:
-          - nitesh.sharma@live.com
+          - sharmaniteshchand@gmail.com
       tasks:
         - task_key: provision_uc_schema
           notebook_task:
-            notebook_path: /Repos/nitesh.sharma@live.com/wealth-copilot/infrastructure/provision_unity_catalog_and_ai_governance
+            notebook_path: ${workspace.file_path}/infrastructure/provision_unity_catalog_and_ai_governance
             base_parameters:
               catalog: ${var.catalog}
               schema: ${var.schema}

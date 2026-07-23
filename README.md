@@ -1,6 +1,6 @@
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 <!-- README.md — Intelligent Wealth Co-Pilot                            -->
-<!-- Last updated: 31 May 2026                                          -->
+<!-- Last updated: 23 Jul 2026                                          -->
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 
 <div align="center">
@@ -62,6 +62,24 @@ The **Intelligent Wealth Co-Pilot** is a production-grade Databricks POC that em
 - 📊 **Evaluates** agent quality with MLflow 3 LLM judges (Relevance, Retrieval, Safety)
 
 > **📄 Authoritative Spec:** [WealthCopilot_Spec.md](WealthCopilot_Spec.md)
+
+### New Workspace Status (23 Jul 2026)
+
+This repository was migrated and validated in a fresh Databricks workspace.
+
+- ✅ `WC-01` Infrastructure provisioning completed
+- ✅ `WC-02` Medallion pipeline completed
+- ✅ `WC-03` Data ingest completed
+- ✅ `WC-04` Vector Search provisioning completed
+- ✅ `WC-05` Agent deployment completed
+- ✅ `WC-06` Portfolio drift scan completed
+
+Key migration updates:
+
+- Bundle catalog default set to `workspace`
+- Workspace SQL warehouse ID updated to `4e6d9aa33e2d3195`
+- Vector Search provisioning notebook switched to fully inline REST payloads to avoid SDK runtime mismatch issues
+- Drift scan job updated to a notebook task (instead of workspace-specific saved SQL `query_id`)
 
 ---
 
@@ -258,6 +276,9 @@ sequenceDiagram
 | Application | URL | Status |
 |-------------|-----|:------:|
 | **Streamlit UI** | [`https://wealth-copilot-ui-7474648197140597.aws.databricksapps.com`](https://wealth-copilot-ui-7474648197140597.aws.databricksapps.com) | ✅ Running |
+
+> Note (new workspace): Databricks Apps may not exist yet in a fresh workspace.
+> If `databricks apps list` is empty, run local API/UI first (Quick Start), then deploy Apps when ready.
 | **FastAPI Backend** | [`https://wealth-copilot-api-7474648197140597.aws.databricksapps.com`](https://wealth-copilot-api-7474648197140597.aws.databricksapps.com) | ✅ Running |
 | **API Docs (Swagger)** | [`https://wealth-copilot-api-7474648197140597.aws.databricksapps.com/docs`](https://wealth-copilot-api-7474648197140597.aws.databricksapps.com/docs) | ✅ Running |
 | **Agent Endpoint** | `wealth-copilot-agent` (Model Serving) | ✅ READY |

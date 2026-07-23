@@ -18,25 +18,17 @@ resources:
         layer: gold
       email_notifications:
         on_failure:
-          - nitesh.sharma@live.com
+          - sharmaniteshchand@gmail.com
       tasks:
         - task_key: scan_portfolio_drift
-          # Serverless SQL task — scans drift table and flags threshold breaches
-          sql_task:
-            warehouse_id: ${var.sql_warehouse_id}
-            query:
-              query_id: ebd4ffc6-1724-419f-bce3-214b86af7af5
-        - task_key: alert_drift_breach
-          depends_on:
-            - task_key: scan_portfolio_drift
-          sql_task:
-            warehouse_id: ${var.sql_warehouse_id}
-            query:
-              query_text: >
-                SELECT client_id, portfolio_id, drift_pct, drift_threshold_pct,
-                       ROUND(drift_pct - drift_threshold_pct, 2) AS excess_drift_pct,
-                       checked_at
-                FROM ${var.catalog}.${var.schema}.portfolio_drift_status
-                WHERE is_alert = true
-                  AND checked_at >= date_sub(current_timestamp(), 1)
-                ORDER BY drift_pct DESC
+          notebook_task:
+            notebook_path: ${workspace.file_path}/pipelines/gold/notebooks/scan_portfolio_drift
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+            source: WORKSPACE
+          environment_key: default
+      environments:
+        - environment_key: default
+          spec:
+            client: "1"

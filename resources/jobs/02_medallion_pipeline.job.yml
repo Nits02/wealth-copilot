@@ -16,11 +16,11 @@ resources:
         sequence: "02"
       email_notifications:
         on_failure:
-          - nitesh.sharma@live.com
+          - sharmaniteshchand@gmail.com
       tasks:
         - task_key: run_medallion_pipeline
           notebook_task:
-            notebook_path: /Repos/nitesh.sharma@live.com/wealth-copilot/pipelines/rebalancing/notebooks/run_portfolio_drift_pipeline
+            notebook_path: ${workspace.file_path}/pipelines/rebalancing/notebooks/run_portfolio_drift_pipeline
             base_parameters:
               catalog: ${var.catalog}
               schema: ${var.schema}

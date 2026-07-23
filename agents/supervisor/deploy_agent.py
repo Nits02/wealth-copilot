@@ -19,7 +19,7 @@
 
 import sys, os
 
-REPO_ROOT = "/Workspace/Repos/nitesh.sharma@live.com/wealth-copilot"
+REPO_ROOT = "/Workspace/Users/sharmaniteshchand@gmail.com/wealth-copilot"
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 # Fallback for serverless
@@ -33,7 +33,7 @@ if _REPO_GUESS not in sys.path:
 dbutils.widgets.text("catalog", "workspace")
 dbutils.widgets.text("schema", "wealth_copilot_poc")
 dbutils.widgets.text("model_name", "wealth_copilot_supervisor_agent")
-dbutils.widgets.text("warehouse_id", "6bbd40e99a6f394c")
+dbutils.widgets.text("warehouse_id", "4e6d9aa33e2d3195")
 dbutils.widgets.text("endpoint_name", "wealth-copilot-agent")
 
 catalog = dbutils.widgets.get("catalog")

@@ -224,10 +224,7 @@ class ProspectusVectorSearchProvisioner:
             source_table=cfg.source_table_fqn,
             pipeline_type=pipeline_type,
             embedding_source_columns=[
-                EmbeddingSourceColumn(
-                    name=cfg.embedding_source_column,
-                    embedding_model_endpoint_name=cfg.embedding_model_endpoint,
-                )
+                self._build_embedding_source_column(),
             ],
             columns_to_sync=list(cfg.columns_to_sync),
         )
@@ -253,6 +250,21 @@ class ProspectusVectorSearchProvisioner:
             getattr(index.status, "detailed_state", index.status),
         )
         return True
+
+    def _build_embedding_source_column(self) -> EmbeddingSourceColumn:
+        """Build an EmbeddingSourceColumn compatible with the installed SDK version."""
+        cfg = self.config
+        field_names = getattr(EmbeddingSourceColumn, "__dataclass_fields__", {})
+
+        kwargs = {"name": cfg.embedding_source_column}
+        if "embedding_model_endpoint_name" in field_names:
+            kwargs["embedding_model_endpoint_name"] = cfg.embedding_model_endpoint
+        elif "embedding_model_endpoint" in field_names:
+            kwargs["embedding_model_endpoint"] = cfg.embedding_model_endpoint
+        else:
+            kwargs["model_endpoint_name_for_query"] = cfg.embedding_model_endpoint
+
+        return EmbeddingSourceColumn(**kwargs)
 
     # -------------------------------------------------------------------------
     # Sync & query helpers

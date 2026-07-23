@@ -16,11 +16,11 @@ resources:
         sequence: "04"
       email_notifications:
         on_failure:
-          - nitesh.sharma@live.com
+          - sharmaniteshchand@gmail.com
       tasks:
         - task_key: provision_vector_search
           notebook_task:
-            notebook_path: /Repos/nitesh.sharma@live.com/wealth-copilot/vector_search/notebooks/provision_prospectus_vector_search
+            notebook_path: ${workspace.file_path}/vector_search/notebooks/provision_prospectus_vector_search
             base_parameters:
               catalog: ${var.catalog}
               schema: ${var.schema}
