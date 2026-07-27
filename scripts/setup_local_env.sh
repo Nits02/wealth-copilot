@@ -75,11 +75,11 @@ fi
 # --- 6. Verify imports inside the uv environment -------------------------------
 echo "==> Verifying Python packages..."
 uv run python -c "
-import databricks.sdk
+import databricks.sdk.version
 import fastapi
 import streamlit
 import httpx
-print('OK: databricks-sdk', databricks.sdk.__version__)
+print('OK: databricks-sdk', databricks.sdk.version.__version__)
 print('OK: fastapi', fastapi.__version__)
 print('OK: streamlit', streamlit.__version__)
 "
