@@ -2,8 +2,8 @@
 
 Step-by-step terminal commands to deploy the **Intelligent Wealth Co-Pilot** to production on Databricks.
 
-> **Prerequisites:** Databricks CLI installed, profile configured, Python 3.11+, `uv` package manager.
-> **Full Reference:** See [README.md](README.md) for architecture details and configuration.
+> **Prerequisites:** Databricks CLI installed, profile configured, Python 3.11+, `uv` package manager.  
+> **Full Reference:** [README.md](README.md) · **Slides:** [DEMO_SLIDES.md](DEMO_SLIDES.md) · **Pre-flight:** [PRE_DEMO_CHECKLIST.md](PRE_DEMO_CHECKLIST.md)
 
 ---
 
@@ -33,14 +33,16 @@ cp .env.example .env
 # Dry run — preview what will be created
 uv run python infrastructure/provision_unity_catalog_and_ai_governance.py --dry-run
 
-# Execute provisioning (creates catalog, schema, AI Gateway config with payload logging)
-uv run python infrastructure/provision_unity_catalog_and_ai_governance.py
+# Execute provisioning (creates schema + Unity AI Gateway spend budget)
+# Payload logging is applied to wealth-copilot-agent after WC-05 deploy
+# (see §6 and agents/supervisor/deploy_agent.py step 5).
+uv run python infrastructure/provision_unity_catalog_and_ai_governance.py --skip-endpoint
 ```
 
 **What this creates:**
-- Unity Catalog: `workspace.wealth_copilot_poc`
-- AI Gateway endpoint with inference table logging → `wealth_copilot_gateway_*` tables
-- Budget tags: `project=wealth-copilot`
+- Unity Catalog schema: `workspace.wealth_copilot_poc`
+- Account budget tags: `project=wealth-copilot` (~$50/user alert)
+- AI Gateway inference tables are configured on **`wealth-copilot-agent`** in §6 / WC-05
 
 ---
 
@@ -160,7 +162,8 @@ curl -s -X PUT \
   }'
 ```
 
-**Or via Python SDK** (already implemented in `infrastructure/provision_unity_catalog_and_ai_governance.py`):
+**Or via Python SDK** (also in `agents/supervisor/deploy_agent.py` after serving create, and
+`infrastructure/provision_unity_catalog_and_ai_governance.py` once the endpoint exists):
 
 ```python
 from databricks.sdk import WorkspaceClient

@@ -66,7 +66,6 @@ from databricks.sdk.service import billing
 from databricks.sdk.service.serving import (
     AiGatewayConfig,
     AiGatewayInferenceTableConfig,
-    EndpointTag,
 )
 
 # ---------------------------------------------------------------------------
@@ -77,7 +76,8 @@ BUDGET_DISPLAY_NAME = "Intelligent Wealth Co-Pilot — Unity AI Gateway ($50/use
 BUDGET_TAG_KEY = "project"
 BUDGET_TAG_VALUE = "wealth-copilot"
 PER_USER_SPEND_THRESHOLD_USD = "50"
-POC_SERVING_ENDPOINT_NAME = "wealth-copilot-poc-gateway"
+# Must match the live Model Serving agent endpoint (WC-05 / apps/api).
+POC_SERVING_ENDPOINT_NAME = "wealth-copilot-agent"
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -316,11 +316,11 @@ def configure_baseline_ai_gateway_endpoint(
     dry_run: bool,
 ) -> None:
     """
-  Attach Unity AI Gateway settings to a POC serving endpoint.
+    Attach Unity AI Gateway payload logging to the live agent serving endpoint.
 
-  - Tags the endpoint for budget attribution (project=wealth-copilot).
-  - Enables inference table logging into ``{catalog}.{schema}``.
-  """
+    Prefer ``put_ai_gateway`` on ``wealth-copilot-agent`` (created by WC-05).
+    Do not create a separate empty gateway endpoint — that misroutes compliance logs.
+    """
     if dry_run:
         logger.info(
             "[dry-run] Would configure AI Gateway on endpoint '%s' → %s.%s",
@@ -338,33 +338,32 @@ def configure_baseline_ai_gateway_endpoint(
             table_name_prefix="wealth_copilot_gateway",
         ),
     )
-    tags = [
-        EndpointTag(key=BUDGET_TAG_KEY, value=BUDGET_TAG_VALUE),
-        EndpointTag(key="use_case", value="intelligent-wealth-copilot"),
-    ]
 
     try:
-        workspace.serving_endpoints.create_and_wait(
-            name=POC_SERVING_ENDPOINT_NAME,
-            description="POC endpoint for Intelligent Wealth Co-Pilot — Unity AI Gateway baseline.",
-            ai_gateway=ai_gateway,
-            tags=tags,
-            # Wire foundation model / external model config in a follow-up change:
-            # config=EndpointCoreConfigInput(...),
+        workspace.serving_endpoints.get(POC_SERVING_ENDPOINT_NAME)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(
+            "Serving endpoint '%s' not found (%s). Deploy WC-05 first, then re-run "
+            "with AI Gateway enabled, or use DEMO.md §6 curl/SDK snippet.",
+            POC_SERVING_ENDPOINT_NAME,
+            exc,
         )
-        logger.info("Created serving endpoint '%s' with AI Gateway config.", POC_SERVING_ENDPOINT_NAME)
-    except (ResourceAlreadyExists, ResourceConflict):
+        return
+
+    try:
         workspace.serving_endpoints.put_ai_gateway(
             name=POC_SERVING_ENDPOINT_NAME,
             ai_gateway=ai_gateway,
         )
         logger.info(
-            "Updated AI Gateway config on existing endpoint '%s'.", POC_SERVING_ENDPOINT_NAME
+            "Enabled AI Gateway payload logging on '%s' → %s.%s.wealth_copilot_gateway_*",
+            POC_SERVING_ENDPOINT_NAME,
+            catalog_name,
+            schema_name,
         )
-    except Exception as exc:  # noqa: BLE001 — endpoint model config is added in a later sprint
+    except Exception as exc:  # noqa: BLE001
         logger.warning(
-            "Skipped serving endpoint '%s' (%s). "
-            "Use --skip-endpoint or add model config, then re-run.",
+            "Could not configure AI Gateway on '%s' (%s).",
             POC_SERVING_ENDPOINT_NAME,
             exc,
         )
@@ -374,8 +373,8 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--catalog",
-        default=_env("UNITY_CATALOG_NAME", "main"),
-        help="Existing Unity Catalog name (default: env UNITY_CATALOG_NAME or 'main').",
+        default=_env("UNITY_CATALOG_NAME", "workspace"),
+        help="Existing Unity Catalog name (default: env UNITY_CATALOG_NAME or 'workspace').",
     )
     parser.add_argument(
         "--dry-run",
@@ -392,7 +391,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    catalog_name = args.catalog or "main"
+    catalog_name = args.catalog or "workspace"
 
     workspace = get_workspace_client()
     account = get_account_client()
@@ -461,7 +460,7 @@ if _in_databricks():
     try:
         _catalog = _dbutils.widgets.get("catalog")
     except Exception:
-        _catalog = _env("UNITY_CATALOG_NAME", "main") or "main"
+        _catalog = _env("UNITY_CATALOG_NAME", "workspace") or "workspace"
     try:
         _schema = _dbutils.widgets.get("schema")
     except Exception:

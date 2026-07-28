@@ -206,27 +206,46 @@ def _extract_tools_used(data: dict) -> list[dict[str, Any]]:
     }
 
     for item in data.get("output", []):
-        if item.get("type") == "function_call_output":
-            call_id = item.get("call_id", "")
-            output_preview = item.get("output", "")[:200]
-            # Try to identify the tool from the output content.
-            tool_info = {"icon": "⚙️", "label": "Tool Call", "call_id": call_id, "output_preview": output_preview}
+        if item.get("type") != "function_call_output":
+            continue
 
-            # Match by output patterns.
-            if "chunk_text" in output_preview or "fund_name" in output_preview:
-                meta = tool_names_map["search_prospectus"]
-                tool_info.update({"icon": meta["icon"], "label": meta["label"], "tool": "search_prospectus"})
-            elif "columns" in output_preview or "data" in output_preview:
-                meta = tool_names_map["execute_sql"]
-                tool_info.update({"icon": meta["icon"], "label": meta["label"], "tool": "execute_sql"})
-            elif "order_id" in output_preview or "PROPOSED" in output_preview:
-                meta = tool_names_map["propose_rebalancing_trade"]
-                tool_info.update({"icon": meta["icon"], "label": meta["label"], "tool": "propose_rebalancing_trade"})
-            elif "status" in output_preview:
-                meta = tool_names_map["python_exec"]
-                tool_info.update({"icon": meta["icon"], "label": meta["label"], "tool": "python_exec"})
+        call_id = item.get("call_id", "")
+        output_preview = str(item.get("output", ""))[:200]
+        tool_name = item.get("name") or item.get("tool") or ""
 
-            tools.append(tool_info)
+        # Prefer explicit tool name from the ResponsesAgent stream.
+        if tool_name in tool_names_map:
+            meta = tool_names_map[tool_name]
+            tools.append({
+                "icon": meta["icon"],
+                "label": meta["label"],
+                "tool": tool_name,
+                "call_id": call_id,
+                "output_preview": output_preview,
+            })
+            continue
+
+        # Fallback: infer from output content (older agent builds).
+        tool_info = {
+            "icon": "⚙️",
+            "label": "Tool Call",
+            "call_id": call_id,
+            "output_preview": output_preview,
+        }
+        if "chunk_text" in output_preview or "fund_name" in output_preview:
+            meta = tool_names_map["search_prospectus"]
+            tool_info.update({"icon": meta["icon"], "label": meta["label"], "tool": "search_prospectus"})
+        elif "order_id" in output_preview or "PROPOSED" in output_preview:
+            meta = tool_names_map["propose_rebalancing_trade"]
+            tool_info.update({"icon": meta["icon"], "label": meta["label"], "tool": "propose_rebalancing_trade"})
+        elif "columns" in output_preview or '"data"' in output_preview:
+            meta = tool_names_map["execute_sql"]
+            tool_info.update({"icon": meta["icon"], "label": meta["label"], "tool": "execute_sql"})
+        elif "status" in output_preview or "result" in output_preview:
+            meta = tool_names_map["python_exec"]
+            tool_info.update({"icon": meta["icon"], "label": meta["label"], "tool": "python_exec"})
+
+        tools.append(tool_info)
 
     return tools
 
@@ -235,7 +254,7 @@ def _extract_tools_used(data: dict) -> list[dict[str, Any]]:
 async def runtime_config() -> dict[str, Any]:
     """Expose non-secret runtime configuration to the Streamlit frontend."""
     return {
-        "catalog": os.getenv("UNITY_CATALOG_NAME", "main"),
+        "catalog": os.getenv("UNITY_CATALOG_NAME", "workspace"),
         "schema": os.getenv("UNITY_SCHEMA_NAME", "wealth_copilot_poc"),
         "api_version": "0.1.0",
     }

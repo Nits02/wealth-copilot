@@ -4,7 +4,7 @@
 
 Register the built-in UC tool so the Supervisor Agent can run governed Python for fractional-share math.
 
-1. In the workspace, enable **AI Functions** / **Python exec** for catalog `main` (or your POC catalog).
+1. In the workspace, enable **AI Functions** / **Python exec** for catalog `workspace` (or your POC catalog).
 2. Grant the serving principal `EXECUTE` on `system.ai.python_exec`.
 3. Add the tool to your agent / Mosaic Agent Bricks configuration.
 

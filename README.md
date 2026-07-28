@@ -27,6 +27,7 @@
 
 - [Overview](#-overview)
 - [Architecture](#-architecture)
+- [Demo materials](#-demo-materials)
 - [Request/Response Flow — Technical Architecture](#-requestresponse-flow--technical-architecture)
 - [Live Deployment](#-live-deployment)
 - [Sample Questions & Expected Responses](#-sample-questions--expected-responses)
@@ -190,6 +191,16 @@ graph TD
 |:---:|---|
 | **Solid →** | Data, queries, and runtime traffic |
 | **Dotted ⇢** | Governance, storage backing, and offline evaluation |
+
+---
+
+## 🎤 Demo materials
+
+| Doc | Purpose |
+|-----|---------|
+| [DEMO_SLIDES.md](DEMO_SLIDES.md) | Slide deck (Marp / PowerPoint paste) — Enterprise AI on Databricks |
+| [DEMO.md](DEMO.md) | End-to-end deploy & demo runbook |
+| [PRE_DEMO_CHECKLIST.md](PRE_DEMO_CHECKLIST.md) | Smoke checks before you present |
 
 ---
 
@@ -915,26 +926,31 @@ Complete inventory of all Delta tables in `workspace.wealth_copilot_poc`:
 
 ## ⏰ Databricks Jobs
 
-### 📋 Deployed Jobs
+### Bundle jobs (WC-01 … WC-06)
 
-| # | Job Name | Job ID | Type | Purpose | Status |
-|:-:|----------|--------|------|---------|:------:|
-| 1 | step1-medallion | `638928199780174` | Notebook | Medallion pipeline (8 tables) | ✅ Succeeded |
-| 2 | step2a-bronze-prospectus-ingest | `795150821182072` | Notebook | Bronze prospectus ingestion | ✅ Succeeded |
-| 3 | step2a-silver-prospectus-chunking | `187540391037234` | Notebook | Silver prospectus chunking | ✅ Succeeded |
-| 4 | step2b-vector-search-provision | `156980543159490` | Notebook | Vector Search provisioning | ✅ Succeeded |
-| 5 | step3-deploy-supervisor-agent | `23252064858783` | Notebook | Agent deployment (initial) | ✅ Succeeded |
-| 6 | step3-redeploy-agent-with-tools | `848851391558055` | Notebook | Agent redeployment with code_paths fix | ✅ Succeeded |
+Defined under [`resources/jobs/`](resources/jobs/) and deployed via `databricks bundle deploy -t dev`:
 
-### 📅 Scheduled Jobs (Lakeflow)
+| # | Job key / YAML | Purpose |
+|:-:|----------------|---------|
+| **WC-01** | [`01_infrastructure.job.yml`](resources/jobs/01_infrastructure.job.yml) | UC schema + AI governance provisioning |
+| **WC-02** | [`02_medallion_pipeline.job.yml`](resources/jobs/02_medallion_pipeline.job.yml) | Edward Jones 65/35 medallion + drift tables |
+| **WC-03** | [`03_data_ingest.job.yml`](resources/jobs/03_data_ingest.job.yml) | Prospectus / market ingest + Silver chunking |
+| **WC-04** | [`04_vector_search.job.yml`](resources/jobs/04_vector_search.job.yml) | VS endpoint + `prospectus_vector_index` |
+| **WC-05** | [`05_deploy_agent.job.yml`](resources/jobs/05_deploy_agent.job.yml) | Log / register / serve Supervisor + AI Gateway logging |
+| **WC-06** | [`06_portfolio_drift_scan.job.yml`](resources/jobs/06_portfolio_drift_scan.job.yml) | Scheduled drift scan on Gold (`0 0 * * * ?`) |
 
-| Job | Schedule | Task Type | Purpose |
-|-----|----------|-----------|---------|
-| `wealth_copilot_portfolio_drift_scan` | Hourly (`0 0 * * * ?`) | SQL (2 tasks) | Task 1: Scans `portfolio_drift_status`, flags clients where `drift_pct > drift_threshold_pct`. Task 2: Alerts on breaches exceeding 5% threshold |
+### Historical workspace job runs (reference)
 
-**Job definition:** [resources/jobs/portfolio_drift_scan.job.yml](resources/jobs/portfolio_drift_scan.job.yml)
+| # | Job Name | Type | Purpose | Status |
+|:-:|----------|------|---------|:------:|
+| 1 | step1-medallion | Notebook | Medallion pipeline | ✅ Succeeded |
+| 2 | step2a-bronze-prospectus-ingest | Notebook | Bronze prospectus ingestion | ✅ Succeeded |
+| 3 | step2a-silver-prospectus-chunking | Notebook | Silver prospectus chunking | ✅ Succeeded |
+| 4 | step2b-vector-search-provision | Notebook | Vector Search provisioning | ✅ Succeeded |
+| 5 | step3-deploy-supervisor-agent | Notebook | Agent deployment | ✅ Succeeded |
+| 6 | step3-redeploy-agent-with-tools | Notebook | Agent redeploy with tools | ✅ Succeeded |
 
-> All jobs use **serverless compute** (`client: "5"`) — no classic clusters required.
+> Prefer the **WC-##** Asset Bundle jobs for new environments. All jobs use **serverless** where configured.
 
 ---
 
@@ -1199,7 +1215,12 @@ wealth-copilot/
 │
 ├── ⏰ resources/                          ← Databricks Asset Bundle Resources
 │   └── jobs/
-│       └── portfolio_drift_scan.job.yml  ← Lakeflow drift scan job
+│       ├── 01_infrastructure.job.yml     ← WC-01
+│       ├── 02_medallion_pipeline.job.yml ← WC-02
+│       ├── 03_data_ingest.job.yml        ← WC-03
+│       ├── 04_vector_search.job.yml      ← WC-04
+│       ├── 05_deploy_agent.job.yml       ← WC-05
+│       └── 06_portfolio_drift_scan.job.yml ← WC-06
 │
 ├── 📡 monitoring/
 │   └── README.md                         ← Monitoring documentation

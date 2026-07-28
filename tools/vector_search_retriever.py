@@ -14,10 +14,13 @@ import logging
 import os
 from typing import Any
 
+import mlflow
+from mlflow.entities.span import SpanType
+
 logger = logging.getLogger(__name__)
 
 # Index coordinates (must match Step 2 provisioning).
-_DEFAULT_CATALOG = "main"
+_DEFAULT_CATALOG = "workspace"
 _DEFAULT_SCHEMA = "wealth_copilot_poc"
 _DEFAULT_INDEX_NAME = "prospectus_vector_index"
 _DEFAULT_COLUMNS = ["chunk_id", "chunk_text", "fund_name", "fund_symbol", "share_class"]
@@ -31,6 +34,7 @@ def _index_fqn() -> str:
     return f"{catalog}.{schema}.{index}"
 
 
+@mlflow.trace(span_type=SpanType.RETRIEVER, name="search_prospectus")
 def search_prospectus(
     query: str,
     num_results: int = _DEFAULT_NUM_RESULTS,
@@ -75,6 +79,18 @@ def search_prospectus(
             col_names = [c.name for c in response.manifest.columns] if response.manifest else columns
             for row in response.result.data_array:
                 results.append(dict(zip(col_names, row)))
+
+        # Attach documents for MLflow RetrievalRelevance judges.
+        try:
+            span = mlflow.get_current_active_span()
+            if span is not None:
+                span.set_outputs(results)
+                span.set_attributes({
+                    "index": index_name,
+                    "num_results": len(results),
+                })
+        except Exception:
+            pass
 
         logger.info(
             "Vector search returned %d results for query: %.80s",

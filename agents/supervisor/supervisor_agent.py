@@ -326,7 +326,7 @@ class WealthCopilotSupervisorAgent(ResponsesAgent):
                     "content": result,
                 })
 
-                # Emit a stream event for each tool call.
+                # Emit a stream event for each tool call (include name for UI badges).
                 tool_events.append(
                     ResponsesAgentStreamEvent(
                         type="response.output_item.done",
@@ -334,6 +334,7 @@ class WealthCopilotSupervisorAgent(ResponsesAgent):
                             "id": f"fc_{uuid.uuid4().hex[:12]}",
                             "type": "function_call_output",
                             "call_id": tool_call.id,
+                            "name": tool_name,
                             "output": result,
                         },
                     )

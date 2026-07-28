@@ -19,22 +19,42 @@
 
 import sys, os
 
-REPO_ROOT = "/Workspace/Users/sharmaniteshchand@gmail.com/wealth-copilot"
-if REPO_ROOT not in sys.path:
-    sys.path.insert(0, REPO_ROOT)
-# Fallback for serverless
-_NB_DIR = os.path.dirname(os.path.abspath("__file__"))
-_REPO_GUESS = os.path.abspath(os.path.join(_NB_DIR, "..", ".."))
-if _REPO_GUESS not in sys.path:
-    sys.path.insert(0, _REPO_GUESS)
-
-# COMMAND ----------
-
+dbutils.widgets.text(
+    "repo_root",
+    "",
+    "Repo root on Workspace (blank = auto-detect from this notebook path)",
+)
 dbutils.widgets.text("catalog", "workspace")
 dbutils.widgets.text("schema", "wealth_copilot_poc")
 dbutils.widgets.text("model_name", "wealth_copilot_supervisor_agent")
 dbutils.widgets.text("warehouse_id", "4e6d9aa33e2d3195")
 dbutils.widgets.text("endpoint_name", "wealth-copilot-agent")
+
+_widget_repo = dbutils.widgets.get("repo_root").strip()
+if _widget_repo:
+    REPO_ROOT = _widget_repo.rstrip("/")
+else:
+    REPO_ROOT = None
+    try:
+        _nb = (
+            dbutils.notebook.entry_point.getDbutils()
+            .notebook()
+            .getContext()
+            .notebookPath()
+            .get()
+        )
+        # e.g. /Users/.../wealth-copilot/agents/supervisor/deploy_agent
+        if "/agents/" in _nb:
+            REPO_ROOT = "/Workspace/" + _nb.strip("/").split("/agents/")[0]
+    except Exception as e:
+        print(f"Notebook path detect failed: {e}")
+    if not REPO_ROOT:
+        _nb_dir = os.path.dirname(os.path.abspath("__file__"))
+        REPO_ROOT = os.path.abspath(os.path.join(_nb_dir, "..", ".."))
+
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
+print(f"REPO_ROOT = {REPO_ROOT}")
 
 catalog = dbutils.widgets.get("catalog")
 schema = dbutils.widgets.get("schema")
@@ -222,7 +242,41 @@ print(f"Serving endpoint '{endpoint_name}' deployment initiated.")
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## 5. Smoke test — query the agent locally (before endpoint is ready)
+# MAGIC ## 5. Enable Unity AI Gateway payload logging on the agent endpoint
+
+# COMMAND ----------
+
+from databricks.sdk.service.serving import (
+    AiGatewayConfig,
+    AiGatewayInferenceTableConfig,
+)
+
+try:
+    w.serving_endpoints.put_ai_gateway(
+        name=endpoint_name,
+        ai_gateway=AiGatewayConfig(
+            inference_table_config=AiGatewayInferenceTableConfig(
+                enabled=True,
+                catalog_name=catalog,
+                schema_name=schema,
+                table_name_prefix="wealth_copilot_gateway",
+            ),
+        ),
+    )
+    print(
+        f"AI Gateway payload logging enabled on '{endpoint_name}' → "
+        f"{catalog}.{schema}.wealth_copilot_gateway_*"
+    )
+except Exception as e:
+    print(
+        f"AI Gateway configure deferred (endpoint may still be provisioning): {e}\n"
+        "Re-run this cell later or use DEMO.md §6 / infrastructure provisioner."
+    )
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## 6. Smoke test — query the agent locally (before endpoint is ready)
 
 # COMMAND ----------
 

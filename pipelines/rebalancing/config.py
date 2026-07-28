@@ -2,7 +2,7 @@
 Pipeline configuration for Edward Jones portfolio drift simulation.
 
 Inject via environment variables or CLI flags:
-  UNITY_CATALOG_NAME=main
+  UNITY_CATALOG_NAME=workspace
   UNITY_SCHEMA_NAME=wealth_copilot_poc
 """
 
@@ -17,7 +17,7 @@ class PipelineConfig:
     """Unity Catalog coordinates and Edward Jones POC parameters."""
 
     # Unity Catalog three-level namespace (WealthCopilot_Spec.md §2)
-    catalog: str = "main"
+    catalog: str = "workspace"
     schema: str = "wealth_copilot_poc"
 
     # Edward Jones model portfolio — 65% equity / 35% fixed income target
@@ -76,7 +76,7 @@ class PipelineConfig:
     def from_env(cls) -> PipelineConfig:
         """Load configuration from environment / .env (via dotenv in caller)."""
         return cls(
-            catalog=os.getenv("UNITY_CATALOG_NAME", "main"),
+            catalog=os.getenv("UNITY_CATALOG_NAME", "workspace"),
             schema=os.getenv("UNITY_SCHEMA_NAME", "wealth_copilot_poc"),
             num_clients=int(os.getenv("EJ_NUM_CLIENTS", "25")),
             simulated_equity_drift_pp=float(os.getenv("EJ_SIMULATED_DRIFT_PP", "5.0")),

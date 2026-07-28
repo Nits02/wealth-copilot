@@ -37,7 +37,7 @@ class PortfolioDriftMedallionPipeline:
         from pipelines.rebalancing.config import PipelineConfig
         from pipelines.rebalancing.medallion_pipeline import PortfolioDriftMedallionPipeline
 
-        cfg = PipelineConfig(catalog="main", schema="wealth_copilot_poc")
+        cfg = PipelineConfig(catalog="workspace", schema="wealth_copilot_poc")
         pipeline = PortfolioDriftMedallionPipeline(spark, cfg)
         pipeline.run()
     """

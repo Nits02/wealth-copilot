@@ -37,7 +37,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Provision Mosaic AI Vector Search for mutual fund prospectus chunks",
     )
-    parser.add_argument("--catalog", default=os.getenv("UNITY_CATALOG_NAME", "main"))
+    parser.add_argument("--catalog", default=os.getenv("UNITY_CATALOG_NAME", "workspace"))
     parser.add_argument("--schema", default=os.getenv("UNITY_SCHEMA_NAME", "wealth_copilot_poc"))
     parser.add_argument(
         "--endpoint-name",

@@ -20,7 +20,7 @@ class SyncMode(str, Enum):
 class VectorSearchConfig:
     """Unity Catalog + Vector Search resource names."""
 
-    catalog: str = "main"
+    catalog: str = "workspace"
     schema: str = "wealth_copilot_poc"
 
     # Mosaic AI Vector Search endpoint (compute for ANN queries)
@@ -66,7 +66,7 @@ class VectorSearchConfig:
     def from_env(cls) -> VectorSearchConfig:
         mode = os.getenv("VECTOR_SEARCH_SYNC_MODE", "TRIGGERED").upper()
         return cls(
-            catalog=os.getenv("UNITY_CATALOG_NAME", "main"),
+            catalog=os.getenv("UNITY_CATALOG_NAME", "workspace"),
             schema=os.getenv("UNITY_SCHEMA_NAME", "wealth_copilot_poc"),
             endpoint_name=os.getenv("VECTOR_SEARCH_ENDPOINT", "wealth-copilot-vs-endpoint"),
             embedding_model_endpoint=os.getenv(
