@@ -88,8 +88,16 @@ async def root():
 @app.get("/api/health", response_model=HealthResponse, tags=["health"])
 async def healthcheck() -> HealthResponse:
     """Liveness probe for Databricks Apps and local development."""
-    cfg = _databricks_config()
-    return HealthResponse(status="ok", workspace_host=cfg.host)
+    try:
+        cfg = _databricks_config()
+        return HealthResponse(status="ok", workspace_host=cfg.host)
+    except Exception as exc:  # noqa: BLE001 — local/dev without valid CLI auth
+        logger.warning("Health: Databricks config unavailable (%s)", exc)
+        return HealthResponse(
+            status="degraded",
+            workspace_host=os.getenv("DATABRICKS_HOST"),
+        )
+
 
 
 AGENT_ENDPOINT = "wealth-copilot-agent"
